@@ -22,8 +22,10 @@ class PosterStorageService {
   static const int _posterMaxWidth = 600;
   static const int _backdropMaxWidth = 1000;
   static const int _jpegQuality = 80;
+  static int _tempWriteCounter = 0;
 
   final String postersDirPath;
+  final Map<String, Future<void>> _pendingWrites = <String, Future<void>>{};
 
   /// Resizes (if wider than 600px) and compresses [bytes] as a JPEG poster for
   /// [entryId], returning the relative filename (`<entryId>_poster.jpg`).
@@ -132,22 +134,40 @@ class PosterStorageService {
 
     final filename = '${entryId}_$suffix.jpg';
     final targetPath = p.join(postersDirPath, filename);
-    final tempFile = File('$targetPath.tmp');
 
-    try {
-      await Directory(postersDirPath).create(recursive: true);
-      await tempFile.writeAsBytes(encoded, flush: true);
-      await tempFile.rename(targetPath);
-    } catch (_) {
+    await _withWriteLock(targetPath, () async {
+      final tempNonce =
+          '${DateTime.now().microsecondsSinceEpoch}_${_tempWriteCounter++}';
+      final tempFile = File('$targetPath.$tempNonce.tmp');
+
       try {
-        if (await tempFile.exists()) {
-          await tempFile.delete();
-        }
-      } catch (_) {}
-      rethrow;
-    }
+        await Directory(postersDirPath).create(recursive: true);
+        await tempFile.writeAsBytes(encoded, flush: true);
+        await tempFile.rename(targetPath);
+      } catch (_) {
+        try {
+          if (await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {}
+        rethrow;
+      }
+    });
 
     return filename;
+  }
+
+  Future<T> _withWriteLock<T>(String targetPath, Future<T> Function() action) {
+    final previous = _pendingWrites[targetPath] ?? Future<void>.value();
+    final current = previous.catchError((Object _) {}).then((_) => action());
+    final tracked = current.then<void>((_) {}, onError: (Object _) {});
+    _pendingWrites[targetPath] = tracked;
+    tracked.whenComplete(() {
+      if (identical(_pendingWrites[targetPath], tracked)) {
+        _pendingWrites.remove(targetPath);
+      }
+    });
+    return current;
   }
 
   static void _validateEntryId(String entryId) {

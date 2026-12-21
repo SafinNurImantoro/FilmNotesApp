@@ -120,6 +120,31 @@ void main() {
       },
     );
 
+    test('savePosterBytes_handles_concurrent_writes_for_same_entry_without_tmp_leftover', () async {
+      final bytesA = _createPngBytes(width: 800, height: 1200);
+      final bytesB = _createPngBytes(width: 500, height: 750);
+
+      final results = await Future.wait<String>(<Future<String>>[
+        service.savePosterBytes('same-id', bytesA),
+        service.savePosterBytes('same-id', bytesB),
+        service.savePosterBytes('same-id', bytesA),
+        service.savePosterBytes('same-id', bytesB),
+      ]);
+
+      expect(results, everyElement('same-id_poster.jpg'));
+
+      final savedFile = File(p.join(postersDirPath, 'same-id_poster.jpg'));
+      expect(await savedFile.exists(), isTrue);
+
+      final decoded = img.decodeJpg(await savedFile.readAsBytes());
+      expect(decoded, isNotNull);
+      expect(decoded!.width, anyOf(600, 500));
+
+      final entries = await Directory(postersDirPath).list().toList();
+      expect(entries.length, 1);
+      expect(p.basename(entries.single.path), 'same-id_poster.jpg');
+    });
+
     test('savePosterBytes_throws_typed_exception_on_invalid_bytes', () async {
       final garbage = Uint8List.fromList(<int>[1, 2, 3, 4, 5, 6, 7, 8]);
       final empty = Uint8List(0);
