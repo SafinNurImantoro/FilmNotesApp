@@ -277,20 +277,20 @@ e:\Ngulik\FilmNotesApp\
   - `WelcomeScreen({VoidCallback? onConnectDrive})` — renders `SCENEMA.`, tagline, **"Mulai Sekarang (Tanpa Akun)"** (marks onboarding complete → enters `MainShell`), and **"Hubungkan Google Drive"** (invokes Drive connect hook, wired in Task 11).
   - `MainShell` — 3-tab Bottom Navigation (`Home`, `Stats`, `Settings`), preserving tab state via `IndexedStack`.
 
-- [ ] **Step 1: Write failing widget test `test/features/onboarding/welcome_screen_test.dart`**
+- [x] **Step 1: Write failing widget test `test/features/onboarding/welcome_screen_test.dart`**
   - `renders_scenema_branding_and_two_action_buttons`: verifies `SCENEMA.` text and both primary/secondary buttons visible in both `en` and `id` locales.
   - `tapping_start_without_account_marks_onboarding_done_and_opens_main_shell`: verifies `onboardingCompleteProvider` becomes `true` and 3 bottom-nav tabs appear.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/features/onboarding/welcome_screen_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `app_providers.dart`, `WelcomeScreen`, `MainShell`, and update `lib/main.dart`**
+- [x] **Step 3: Implement `app_providers.dart`, `WelcomeScreen`, `MainShell`, and update `lib/main.dart`**
   - Wire `ProviderScope` overrides in `main.dart` after initializing `SharedPreferences` and `PosterStorageService` directory.
   - Bind `MaterialApp.locale` to `localeOverrideProvider` (falling back to device locale via `supportedLocales: [Locale('en'), Locale('id')]` and `localeResolutionCallback` defaulting non-ID to `Locale('en')`).
   - Place lightweight placeholder bodies for `Stats` and `Settings` until Tasks 5 and 9.
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/features/onboarding/welcome_screen_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/core/providers/ lib/features/onboarding/ lib/features/shell/ lib/main.dart test/features/onboarding/welcome_screen_test.dart`
   - `git commit -m "feat: add core providers, Scenema welcome screen, and 3-tab shell"`
 
@@ -312,23 +312,23 @@ e:\Ngulik\FilmNotesApp\
   - `HomeScreen` — wired to `MainShell` tab 0.
   - `PosterCard({required MediaEntry entry, required VoidCallback onTap, required VoidCallback onEdit, required VoidCallback onToggleFavorite, required VoidCallback onDelete})`
 
-- [ ] **Step 1: Write failing widget test `test/features/home/home_screen_test.dart`**
+- [x] **Step 1: Write failing widget test `test/features/home/home_screen_test.dart`**
   - `shows_empty_state_with_add_button_when_no_entries`.
   - `filters_independently_by_media_type_and_favorite_and_single_select_tag`: selecting `Film` + `Favorit` returns only favorite movies; tapping a second tag replaces the first (single-select); tapping `×` clears active tag.
   - `uses_2_columns_below_360dp_and_3_columns_at_400dp`: checks `GridView` `crossAxisCount` adapts at width `340` vs `400`.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/features/home/home_screen_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `home_providers.dart`, `PosterCard`, and `HomeScreen`**
+- [x] **Step 3: Implement `home_providers.dart`, `PosterCard`, and `HomeScreen`**
   - Search bar (300ms debounce, clears cleanly) + `+` button (navigates to `TmdbSearchScreen` once Task 8 exists, or callback).
   - Quick row: `Semua` / `Film` / `Series` + separate `Favorit` toggle chip + Status filter chip/sheet + Sort menu.
   - Horizontal single-select tag pills with glowing `#6C5CE7` active state and `×` reset chip.
   - Active header label + item count; trailing `+ Tambah Tontonan` dashed card at end of grid.
   - Poster placeholder icon when `posterPath == null` or file missing on disk.
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/features/home/home_screen_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/features/home/ lib/features/shell/main_shell.dart test/features/home/home_screen_test.dart`
   - `git commit -m "feat: implement Home catalog with filters, sort, and responsive poster grid"`
 
@@ -349,23 +349,23 @@ e:\Ngulik\FilmNotesApp\
   - `RatingPickerSheet.show(BuildContext context, {double? initialRating}) -> Future<RatingPickerResult?>` (`null` = dismissed without change, `RatingPickerResult(null)` = cleared, `RatingPickerResult(8.5)` = selected)
   - `MyNotesCard({required String? initialDeltaJson, required String? initialPlainText, required int? lastEditedMs, required Future<void> Function(String deltaJson, String plainText) onSave})`
 
-- [ ] **Step 1: Write failing widget test `test/features/detail/detail_and_notes_test.dart`**
+- [x] **Step 1: Write failing widget test `test/features/detail/detail_and_notes_test.dart`**
   - `rating_picker_supports_half_step_0_5_to_10_0_and_clear`: verifies selecting `8.5` returns `RatingPickerResult(8.5)`, clearing returns `RatingPickerResult(null)`, and dismissing returns `null`.
   - `my_notes_card_degrades_gracefully_on_malformed_delta_json`: passes `"{invalid json"` and `initialPlainText: "Fallback note"` → renders `"Fallback note"` without throwing (**Review Focus #4**).
   - `my_notes_card_toolbar_contains_only_5_basic_formatting_controls`: asserts Bold, Italic, Underline, Bullet List, Numbered List exist and no image/link buttons exist.
   - `my_notes_card_triggers_save_on_explicit_button_and_2s_debounce`: edits text, verifies Save button calls `onSave` with valid Delta JSON and plain text, and debounce triggers after 2 seconds.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/features/detail/detail_and_notes_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `RatingPickerSheet`, `MyNotesCard`, and `DetailScreen`**
+- [x] **Step 3: Implement `RatingPickerSheet`, `MyNotesCard`, and `DetailScreen`**
   - Blurred backdrop header + crisp poster, back button, bookmark favorite toggle, `⋮` menu (Edit Info, Hapus with confirmation dialog).
   - Metadata row (`Year • Type • Runtime`), tappable personal rating (`★ 8.5 / 10`), small optional TMDB rating badge, interactive status pill (`Selesai ▾`), expandable synopsis (>3 lines), tag chips.
   - `MyNotesCard` using `flutter_quill` with stripped 1-row toolbar (`Bold`, `Italic`, `Underline`, `Bullet List`, `Numbered List`), `Last edited` timestamp, 2s debounced auto-save, explicit **Simpan Catatan** button, and flush-on-dispose if dirty.
   - On malformed `notes_delta_json`, catch decode error and initialize `Document()..insert(0, initialPlainText ?? '')`.
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/features/detail/detail_and_notes_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/features/detail/ lib/features/home/home_screen.dart test/features/detail/detail_and_notes_test.dart`
   - `git commit -m "feat: add Detail screen, 0.5-step rating picker, and My Notes editor"`
 
