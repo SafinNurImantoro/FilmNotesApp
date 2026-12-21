@@ -46,11 +46,10 @@ class DatabaseHelper {
         _db = db;
       }
       return db;
-    } catch (_) {
+    } finally {
       if (identical(_openFuture, pending)) {
         _openFuture = null;
       }
-      rethrow;
     }
   }
 
@@ -170,14 +169,51 @@ class DatabaseHelper {
     await database;
   }
 
+  static bool supportsVacuumInto(String sqliteVersion) {
+    final parts = sqliteVersion.trim().split('.');
+    if (parts.length < 2) {
+      return false;
+    }
+    final major = int.tryParse(parts[0]);
+    final minor = int.tryParse(parts[1]);
+    if (major == null || minor == null) {
+      return false;
+    }
+    return major > 3 || (major == 3 && minor >= 27);
+  }
+
   Future<void> createSnapshotTo(String destinationPath) async {
+    final db = await database;
     final destinationFile = File(destinationPath);
     await destinationFile.parent.create(recursive: true);
-    if (await destinationFile.exists()) {
-      await destinationFile.delete();
+    final tempPath = '$destinationPath.tmp';
+    final tempFile = File(tempPath);
+    if (await tempFile.exists()) {
+      await tempFile.delete();
     }
-    final db = await database;
-    final escapedPath = destinationPath.replaceAll("'", "''");
-    await db.execute("VACUUM INTO '$escapedPath'");
+    try {
+      final versionRows = await db.rawQuery('SELECT sqlite_version()');
+      final version = versionRows.isNotEmpty
+          ? (versionRows.first.values.first?.toString() ?? '')
+          : '';
+      if (supportsVacuumInto(version)) {
+        final escapedPath = tempPath.replaceAll("'", "''");
+        await db.execute("VACUUM INTO '$escapedPath'");
+      } else {
+        if (dbPath == inMemoryDatabasePath) {
+          throw UnsupportedError(
+            'Legacy snapshot fallback requires a file-backed database.',
+          );
+        }
+        await db.rawQuery('PRAGMA wal_checkpoint(FULL);');
+        await File(dbPath).copy(tempPath);
+      }
+      await tempFile.rename(destinationPath);
+    } catch (_) {
+      if (await tempFile.exists()) {
+        await tempFile.delete();
+      }
+      rethrow;
+    }
   }
 }

@@ -481,4 +481,62 @@ void main() {
     final backslashMatch = await mediaRepo.queryEntries(const EntryFilter(query: r'a\b'));
     expect(backslashMatch.map((e) => e.title).toList(), <String>[r'a\b test']);
   });
+
+  test('createSnapshotTo_preserves_existing_destination_on_failure_and_cleans_tmp', () async {
+    final existingPath = p.join(tempDir.path, 'existing_backup.db');
+    final existingFile = File(existingPath);
+    await existingFile.writeAsString('keep-me');
+
+    // Case 1: Opening the DB fails (directory path instead of file).
+    final badDbDir = await Directory(p.join(tempDir.path, 'dir_as_db')).create();
+    final brokenHelper = DatabaseHelper(
+      dbPath: badDbDir.path,
+      databaseFactory: databaseFactoryFfi,
+    );
+    await expectLater(
+      () => brokenHelper.createSnapshotTo(existingPath),
+      throwsA(isA<DatabaseException>()),
+    );
+    expect(await existingFile.readAsString(), 'keep-me');
+    expect(await File('$existingPath.tmp').exists(), isFalse);
+
+    // Case 2: Successful replacement leaves no sibling .tmp file behind.
+    await mediaRepo.upsertEntry(_makeEntry(title: 'Fresh Entry'));
+    await dbHelper.createSnapshotTo(existingPath);
+    expect(await File('$existingPath.tmp').exists(), isFalse);
+    final snapshotDb = await databaseFactoryFfi.openDatabase(
+      existingPath,
+      options: OpenDatabaseOptions(readOnly: true),
+    );
+    try {
+      final countResult = await snapshotDb.rawQuery('SELECT COUNT(*) FROM media_entries');
+      expect(countResult.first.values.first, 1);
+    } finally {
+      await snapshotDb.close();
+    }
+  });
+
+  test('database_reopens_after_underlying_handle_is_closed_externally', () async {
+    await mediaRepo.upsertEntry(_makeEntry(title: 'Before External Close'));
+    final firstDb = await dbHelper.database;
+    expect(firstDb.isOpen, isTrue);
+
+    await firstDb.close();
+    expect(firstDb.isOpen, isFalse);
+
+    final reopenedDb = await dbHelper.database;
+    expect(reopenedDb.isOpen, isTrue);
+    expect(await mediaRepo.countEntries(), 1);
+  });
+
+  test('supportsVacuumInto_checks_sqlite_3_27_0_threshold', () {
+    expect(DatabaseHelper.supportsVacuumInto('3.8.10'), isFalse);
+    expect(DatabaseHelper.supportsVacuumInto('3.22.0'), isFalse);
+    expect(DatabaseHelper.supportsVacuumInto('3.26.9'), isFalse);
+    expect(DatabaseHelper.supportsVacuumInto('3.27.0'), isTrue);
+    expect(DatabaseHelper.supportsVacuumInto('3.45.1'), isTrue);
+    expect(DatabaseHelper.supportsVacuumInto('4.0.0'), isTrue);
+    expect(DatabaseHelper.supportsVacuumInto('invalid'), isFalse);
+    expect(DatabaseHelper.supportsVacuumInto('3'), isFalse);
+  });
 }
