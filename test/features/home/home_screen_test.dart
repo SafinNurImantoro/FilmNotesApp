@@ -1,0 +1,583 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:scenema/core/providers/app_providers.dart';
+import 'package:scenema/core/theme/app_theme.dart';
+import 'package:scenema/data/db/database_helper.dart';
+import 'package:scenema/data/db/models/media_entry.dart';
+import 'package:scenema/data/db/models/tag.dart';
+import 'package:scenema/data/db/repositories/media_repository.dart';
+import 'package:scenema/data/db/repositories/tag_repository.dart';
+import 'package:scenema/data/storage/poster_storage_service.dart';
+import 'package:scenema/features/home/home_providers.dart';
+import 'package:scenema/features/home/home_screen.dart';
+import 'package:scenema/features/home/widgets/poster_card.dart';
+import 'package:scenema/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+Uint8List _createValidPngBytes() {
+  final image = img.Image(width: 40, height: 60);
+  img.fill(image, color: img.ColorRgb8(108, 92, 231));
+  return Uint8List.fromList(img.encodePng(image));
+}
+
+MediaEntry _makeEntry({
+  required String id,
+  required String title,
+  MediaType mediaType = MediaType.movie,
+  int? releaseYear = 2023,
+  double? userRating,
+  WatchStatus watchStatus = WatchStatus.watched,
+  bool isFavorite = false,
+  String? posterPath,
+  String? backdropPath,
+  String? notesPlainText,
+  int createdAt = 1700000000000,
+  int updatedAt = 1700000000000,
+}) {
+  return MediaEntry(
+    id: id,
+    mediaType: mediaType,
+    title: title,
+    releaseYear: releaseYear,
+    userRating: userRating,
+    watchStatus: watchStatus,
+    isFavorite: isFavorite,
+    posterPath: posterPath,
+    backdropPath: backdropPath,
+    notesPlainText: notesPlainText,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
+}
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+  });
+
+  late Directory tempDir;
+  late DatabaseHelper dbHelper;
+  late MediaRepository mediaRepo;
+  late TagRepository tagRepo;
+  late PosterStorageService posterStorage;
+  late SharedPreferences prefs;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('scenema_home_test_');
+    dbHelper = DatabaseHelper(
+      dbPath: p.join(tempDir.path, 'scenema.db'),
+      databaseFactory: databaseFactoryFfi,
+    );
+    mediaRepo = MediaRepository(dbHelper);
+    tagRepo = TagRepository(dbHelper);
+    posterStorage = PosterStorageService(
+      postersDirPath: p.join(tempDir.path, 'posters'),
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    prefs = await SharedPreferences.getInstance();
+  });
+
+  tearDown(() async {
+    await dbHelper.close();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  Future<void> waitForAsync(WidgetTester tester, {int maxTicks = 25}) async {
+    for (var i = 0; i < maxTicks; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpHomeScreen(
+    WidgetTester tester, {
+    Locale locale = const Locale('id'),
+    VoidCallback? onAddEntry,
+    ValueChanged<MediaEntry>? onEditEntry,
+    ValueChanged<MediaEntry>? onEntryTap,
+    Size viewportSize = const Size(400, 900),
+  }) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = viewportSize;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseHelperProvider.overrideWithValue(dbHelper),
+          posterStorageServiceProvider.overrideWithValue(posterStorage),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          locale: locale,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            ...AppLocalizations.localizationsDelegates,
+            FlutterQuillLocalizations.delegate,
+          ],
+          supportedLocales: const <Locale>[Locale('en'), Locale('id')],
+          home: HomeScreen(
+            onAddEntry: onAddEntry,
+            onEditEntry: onEditEntry,
+            onEntryTap: onEntryTap,
+          ),
+        ),
+      ),
+    );
+    await waitForAsync(tester);
+  }
+
+  Future<Tag> findTagByName(String name) async {
+    final tags = await tagRepo.getAllTags();
+    return tags.firstWhere((t) => t.name == name);
+  }
+
+  testWidgets('shows_empty_state_with_add_button_when_no_entries', (
+    tester,
+  ) async {
+    var addCalls = 0;
+    await pumpHomeScreen(
+      tester,
+      onAddEntry: () => addCalls++,
+    );
+
+    expect(find.text('Belum ada tontonan'), findsOneWidget);
+    expect(
+      find.text(
+        'Mulai catat film dan series yang kamu tonton, beri rating, dan simpan kesannya.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Tambah Tontonan'), findsOneWidget);
+
+    await tester.tap(find.text('Tambah Tontonan'));
+    await tester.pump();
+    expect(addCalls, 1);
+
+    await tester.tap(find.byKey(const Key('home_add_button')));
+    await tester.pump();
+    expect(addCalls, 2);
+  });
+
+  testWidgets(
+    'filters_independently_by_media_type_and_favorite_and_single_select_tag',
+    (tester) async {
+      final actionTag = await tester.runAsync(() => findTagByName('Action'));
+      final sciFiTag = await tester.runAsync(() => findTagByName('Sci-Fi'));
+
+      await tester.runAsync(() async {
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'm-fav-action',
+            title: 'Mad Max',
+            mediaType: MediaType.movie,
+            isFavorite: true,
+            createdAt: 4000,
+          ),
+          tagIds: <int>[actionTag!.id],
+        );
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'm-nonfav-action',
+            title: 'John Wick',
+            mediaType: MediaType.movie,
+            isFavorite: false,
+            createdAt: 3000,
+          ),
+          tagIds: <int>[actionTag.id],
+        );
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'm-fav-scifi',
+            title: 'Arrival',
+            mediaType: MediaType.movie,
+            isFavorite: true,
+            createdAt: 2000,
+          ),
+          tagIds: <int>[sciFiTag!.id],
+        );
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 's-fav-action',
+            title: 'Daredevil',
+            mediaType: MediaType.series,
+            isFavorite: true,
+            createdAt: 1000,
+          ),
+          tagIds: <int>[actionTag.id],
+        );
+      });
+
+      await pumpHomeScreen(tester);
+
+      expect(find.byType(PosterCard), findsNWidgets(4));
+
+      // Select Film + Favorit independently.
+      await tester.tap(find.text('Film'));
+      await waitForAsync(tester);
+      await tester.tap(find.text('Favorit'));
+      await waitForAsync(tester);
+
+      expect(find.text('Mad Max'), findsOneWidget);
+      expect(find.text('Arrival'), findsOneWidget);
+      expect(find.text('John Wick'), findsNothing);
+      expect(find.text('Daredevil'), findsNothing);
+      expect(find.byKey(const Key('home_entries_count')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('home_entries_count'))).data,
+        '2',
+      );
+
+      // Select first tag (Action) -> only Mad Max.
+      final actionChip = find.byKey(ValueKey<String>('home_tag_${actionTag!.id}'));
+      await tester.ensureVisible(actionChip);
+      await tester.tap(actionChip);
+      await waitForAsync(tester);
+
+      expect(find.text('Mad Max'), findsOneWidget);
+      expect(find.text('Arrival'), findsNothing);
+
+      // Verify single-select: tapping Sci-Fi replaces Action -> only Arrival.
+      final sciFiChip = find.byKey(ValueKey<String>('home_tag_${sciFiTag!.id}'));
+      await tester.ensureVisible(sciFiChip);
+      await tester.tap(sciFiChip);
+      await waitForAsync(tester);
+
+      expect(find.text('Arrival'), findsOneWidget);
+      expect(find.text('Mad Max'), findsNothing);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      expect(container.read(entryFilterProvider).tagId, sciFiTag.id);
+
+      // Verify glowing #6C5CE7 styling on active tag pill.
+      final activeContainer = tester.widget<AnimatedContainer>(
+        find
+            .descendant(
+              of: sciFiChip,
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      final decoration = activeContainer.decoration! as BoxDecoration;
+      expect(decoration.color, AppColors.primary);
+      expect(decoration.boxShadow, isNotEmpty);
+
+      // Clear active tag with × chip -> Mad Max & Arrival both return.
+      await tester.tap(find.byKey(const Key('home_tag_clear')));
+      await waitForAsync(tester);
+
+      expect(container.read(entryFilterProvider).tagId, isNull);
+      expect(find.text('Mad Max'), findsOneWidget);
+      expect(find.text('Arrival'), findsOneWidget);
+      expect(find.text('John Wick'), findsNothing);
+      expect(find.text('Daredevil'), findsNothing);
+    },
+  );
+
+  testWidgets('uses_2_columns_below_360dp_and_3_columns_at_400dp', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await mediaRepo.upsertEntry(
+        _makeEntry(id: 'e1', title: 'Entry One', createdAt: 3000),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(id: 'e2', title: 'Entry Two', createdAt: 2000),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(id: 'e3', title: 'Entry Three', createdAt: 1000),
+      );
+    });
+
+    await pumpHomeScreen(tester, viewportSize: const Size(340, 800));
+
+    final narrowGrid = tester.widget<GridView>(find.byType(GridView));
+    final narrowDelegate =
+        narrowGrid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(narrowDelegate.crossAxisCount, 2);
+
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
+
+    final wideGrid = tester.widget<GridView>(find.byType(GridView));
+    final wideDelegate =
+        wideGrid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(wideDelegate.crossAxisCount, 3);
+  });
+
+  testWidgets('debounces_search_matching_notes_plain_text_and_clears', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 's1',
+          title: 'Interstellar',
+          notesPlainText: 'Docking sequence organ music',
+          createdAt: 2000,
+        ),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 's2',
+          title: 'Spirited Away',
+          notesPlainText: 'Incredible train scene over water',
+          createdAt: 1000,
+        ),
+      );
+    });
+
+    await pumpHomeScreen(tester);
+    expect(find.byType(PosterCard), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextField), 'train scene');
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Debounce has not elapsed yet; both entries remain visible.
+    expect(find.text('Interstellar'), findsOneWidget);
+    expect(find.text('Spirited Away'), findsOneWidget);
+    expect(find.byKey(const Key('home_search_clear')), findsOneWidget);
+
+    // Wait past 300ms debounce and let SQLite query finish.
+    await tester.pump(const Duration(milliseconds: 250));
+    await waitForAsync(tester);
+
+    expect(find.text('Spirited Away'), findsOneWidget);
+    expect(find.text('Interstellar'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('home_search_clear')));
+    await waitForAsync(tester);
+
+    expect(find.text('Interstellar'), findsOneWidget);
+    expect(find.text('Spirited Away'), findsOneWidget);
+    expect(find.byKey(const Key('home_search_clear')), findsNothing);
+  });
+
+  testWidgets('filters_by_status_and_sorts_entries', (tester) async {
+    await tester.runAsync(() async {
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'st-alpha',
+          title: 'Alpha',
+          watchStatus: WatchStatus.watched,
+          userRating: 7.0,
+          releaseYear: 2010,
+          createdAt: 1000,
+        ),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'st-gamma',
+          title: 'Gamma',
+          watchStatus: WatchStatus.watching,
+          userRating: 9.5,
+          releaseYear: 2024,
+          createdAt: 2000,
+        ),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'st-beta',
+          title: 'Beta',
+          watchStatus: WatchStatus.wantToWatch,
+          userRating: null,
+          releaseYear: 2020,
+          createdAt: 3000,
+        ),
+      );
+    });
+
+    await pumpHomeScreen(tester);
+
+    // Open status sheet and select Lagi Nonton.
+    final statusButton = find.byKey(const Key('home_status_filter'));
+    await tester.ensureVisible(statusButton);
+    await tester.tap(statusButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lagi Nonton'));
+    await waitForAsync(tester);
+
+    expect(find.byType(PosterCard), findsOneWidget);
+    expect(find.text('Gamma'), findsOneWidget);
+
+    // Reset back to Semua Status.
+    await tester.ensureVisible(statusButton);
+    await tester.tap(statusButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Semua Status'));
+    await waitForAsync(tester);
+    expect(find.byType(PosterCard), findsNWidgets(3));
+
+    List<String> renderedTitles() {
+      return tester
+          .widgetList<PosterCard>(find.byType(PosterCard))
+          .map((card) => card.entry.title)
+          .toList();
+    }
+
+    // Default sort: newest (createdAt DESC) -> Beta, Gamma, Alpha.
+    expect(renderedTitles(), <String>['Beta', 'Gamma', 'Alpha']);
+
+    // Sort by highest rating -> Gamma (9.5), Alpha (7.0), Beta (null).
+    final sortButton = find.byKey(const Key('home_sort_menu'));
+    await tester.ensureVisible(sortButton);
+    await tester.tap(sortButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rating Tertinggi'));
+    await waitForAsync(tester);
+    expect(renderedTitles(), <String>['Gamma', 'Alpha', 'Beta']);
+
+    // Sort by title A-Z -> Alpha, Beta, Gamma.
+    await tester.ensureVisible(sortButton);
+    await tester.tap(sortButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Judul A–Z'));
+    await waitForAsync(tester);
+    expect(renderedTitles(), <String>['Alpha', 'Beta', 'Gamma']);
+
+    // Sort by release year -> Gamma (2024), Beta (2020), Alpha (2010).
+    await tester.ensureVisible(sortButton);
+    await tester.tap(sortButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tahun Rilis'));
+    await waitForAsync(tester);
+    expect(renderedTitles(), <String>['Gamma', 'Beta', 'Alpha']);
+  });
+
+  testWidgets(
+    'renders_poster_and_placeholder_toggles_favorite_and_deletes_with_files',
+    (tester) async {
+      final pngBytes = _createValidPngBytes();
+      late String savedPoster;
+      late String savedBackdrop;
+      late File posterFile;
+      late File backdropFile;
+
+      await tester.runAsync(() async {
+        savedPoster = await posterStorage.savePosterBytes('p1', pngBytes);
+        savedBackdrop = await posterStorage.saveBackdropBytes('p1', pngBytes);
+        posterFile = posterStorage.resolveFile(savedPoster)!;
+        backdropFile = posterStorage.resolveFile(savedBackdrop)!;
+
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'p1',
+            title: 'Dune Part Two',
+            userRating: 9.0,
+            posterPath: savedPoster,
+            backdropPath: savedBackdrop,
+            createdAt: 2000,
+          ),
+        );
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'p2',
+            title: 'Missing Poster Film',
+            posterPath: 'nonexistent_poster.jpg',
+            createdAt: 1000,
+          ),
+        );
+      });
+
+      var addCalls = 0;
+      MediaEntry? editedEntry;
+      MediaEntry? tappedEntry;
+      await pumpHomeScreen(
+        tester,
+        onAddEntry: () => addCalls++,
+        onEditEntry: (entry) => editedEntry = entry,
+        onEntryTap: (entry) => tappedEntry = entry,
+      );
+
+      // Trailing dashed add card exists when non-empty.
+      expect(find.text('Tambah Tontonan'), findsOneWidget);
+      await tester.tap(find.text('Tambah Tontonan'));
+      await tester.pump();
+      expect(addCalls, 1);
+
+      // Poster image renders for p1, placeholder icon renders for p2.
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
+
+      // Rating shown for p1.
+      expect(find.text('9.0'), findsOneWidget);
+
+      // Tap card invokes onEntryTap.
+      await tester.tap(find.text('Dune Part Two'));
+      await tester.pump();
+      expect(tappedEntry?.id, 'p1');
+
+      // Open card menu -> Edit.
+      final p1Menu = find.byKey(const ValueKey<String>('poster_menu_p1'));
+      await tester.tap(p1Menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(editedEntry?.id, 'p1');
+
+      // Open card menu -> Favorite.
+      await tester.tap(p1Menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favorit').last);
+      await waitForAsync(tester);
+
+      final favEntry = await tester.runAsync(() => mediaRepo.getById('p1'));
+      expect(favEntry?.isFavorite, isTrue);
+
+      // Open card menu -> Delete -> Cancel keeps entry and files.
+      await tester.tap(p1Menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hapus Tontonan?'), findsOneWidget);
+      expect(
+        find.text(
+          'Ini akan menghapus "Dune Part Two" beserta catatannya dari perangkat.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      expect(await tester.runAsync(() => mediaRepo.getById('p1')), isNotNull);
+      expect(posterFile.existsSync(), isTrue);
+      expect(backdropFile.existsSync(), isTrue);
+
+      // Open card menu -> Delete -> Confirm removes entry & local image files.
+      await tester.tap(p1Menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Hapus'),
+        ),
+      );
+      await waitForAsync(tester);
+
+      expect(await tester.runAsync(() => mediaRepo.getById('p1')), isNull);
+      expect(posterFile.existsSync(), isFalse);
+      expect(backdropFile.existsSync(), isFalse);
+      expect(find.text('Dune Part Two'), findsNothing);
+      expect(find.text('Missing Poster Film'), findsOneWidget);
+    },
+  );
+}

@@ -9,6 +9,8 @@ import 'package:scenema/data/db/database_helper.dart';
 import 'package:scenema/data/db/repositories/media_repository.dart';
 import 'package:scenema/data/db/repositories/tag_repository.dart';
 import 'package:scenema/data/storage/poster_storage_service.dart';
+import 'package:scenema/features/home/home_providers.dart';
+import 'package:scenema/features/home/home_screen.dart';
 import 'package:scenema/features/onboarding/welcome_screen.dart';
 import 'package:scenema/features/shell/main_shell.dart';
 import 'package:scenema/l10n/app_localizations.dart';
@@ -24,6 +26,25 @@ void main() {
   ]) async {
     SharedPreferences.setMockInitialValues(initialValues);
     return SharedPreferences.getInstance();
+  }
+
+  Future<void> waitForHomeDb(WidgetTester tester) async {
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      final homeFinder = find.byType(HomeScreen);
+      if (homeFinder.evaluate().isNotEmpty) {
+        final container = ProviderScope.containerOf(tester.element(homeFinder));
+        final entriesReady = !container.read(filteredEntriesProvider).isLoading;
+        final tagsReady = !container.read(allTagsProvider).isLoading;
+        if (entriesReady && tagsReady) {
+          break;
+        }
+      }
+    }
+    await tester.pumpAndSettle();
   }
 
   List<Override> buildTestOverrides(SharedPreferences prefs) {
@@ -222,7 +243,7 @@ void main() {
       expect(container.read(onboardingCompleteProvider), isFalse);
 
       await tester.tap(find.text('Get Started (No Account)'));
-      await tester.pumpAndSettle();
+      await waitForHomeDb(tester);
 
       expect(container.read(onboardingCompleteProvider), isTrue);
       expect(prefs.getBool('onboarding_complete'), isTrue);
@@ -294,7 +315,7 @@ void main() {
           child: const ScenemaApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await waitForHomeDb(tester);
 
       expect(find.byType(MainShell), findsOneWidget);
       final navBorderBox = tester.widget<DecoratedBox>(

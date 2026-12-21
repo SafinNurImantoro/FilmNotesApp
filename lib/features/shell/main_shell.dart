@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../home/home_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({
@@ -31,12 +32,7 @@ class _MainShellState extends State<MainShell> {
       body: IndexedStack(
         index: _currentIndex,
         children: <Widget>[
-          widget.homeTab ??
-              _TabPlaceholder(
-                icon: Icons.movie_outlined,
-                title: l10n.homeEmptyTitle,
-                subtitle: l10n.homeEmptySubtitle,
-              ),
+          widget.homeTab ?? const HomeScreen(),
           widget.statsTab ??
               _TabPlaceholder(
                 icon: Icons.bar_chart_rounded,
@@ -93,12 +89,10 @@ class _TabPlaceholder extends StatelessWidget {
   const _TabPlaceholder({
     required this.icon,
     required this.title,
-    this.subtitle,
   });
 
   final IconData icon;
   final String title;
-  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -133,18 +127,6 @@ class _TabPlaceholder extends StatelessWidget {
                   color: AppColors.textPrimary,
                 ),
               ),
-              if (subtitle != null) ...<Widget>[
-                const SizedBox(height: 8),
-                Text(
-                  subtitle!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
             ],
           ),
         ),
