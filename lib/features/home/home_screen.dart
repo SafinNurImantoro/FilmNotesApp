@@ -119,9 +119,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _toggleFavorite(MediaEntry entry) async {
-    await ref
-        .read(mediaRepositoryProvider)
-        .toggleFavorite(entry.id, !entry.isFavorite);
+    try {
+      await ref
+          .read(mediaRepositoryProvider)
+          .toggleFavorite(entry.id, !entry.isFavorite);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      _showNotice('$error');
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -161,9 +169,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final mediaRepo = ref.read(mediaRepositoryProvider);
     final posterStorage = ref.read(posterStorageServiceProvider);
-    await mediaRepo.deleteEntry(entry.id);
-    await posterStorage.deleteFile(entry.posterPath);
-    await posterStorage.deleteFile(entry.backdropPath);
+    try {
+      await mediaRepo.deleteEntry(entry.id);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      _showNotice('$error');
+      return;
+    }
+
+    for (final filename in <String?>[entry.posterPath, entry.backdropPath]) {
+      if (filename == null || filename.isEmpty) {
+        continue;
+      }
+      try {
+        await posterStorage.deleteFile(filename);
+      } catch (error) {
+        debugPrint('Failed to delete local image "$filename": $error');
+      }
+    }
+
     if (!mounted) {
       return;
     }
@@ -536,7 +562,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     final crossAxisCount = MediaQuery.sizeOf(context).width < 360 ? 2 : 3;
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final titleHeight = textScaler.scale(12.0) * 1.25 * 2;
+    final metaRowHeight = math.max(13.0, textScaler.scale(11.0) * 1.45);
+    final metadataHeight = titleHeight + metaRowHeight + 26.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -551,7 +580,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           (availableWidth - spacing * (crossAxisCount - 1)) / crossAxisCount,
         );
         final posterHeight = tileWidth * 1.5;
-        final metadataHeight = 64.0 * textScale + 12.0;
 
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(

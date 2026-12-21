@@ -109,6 +109,8 @@ void main() {
     ValueChanged<MediaEntry>? onEditEntry,
     ValueChanged<MediaEntry>? onEntryTap,
     Size viewportSize = const Size(400, 900),
+    TextScaler? textScaler,
+    PosterStorageService? posterStorageOverride,
   }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = viewportSize;
@@ -120,7 +122,9 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           databaseHelperProvider.overrideWithValue(dbHelper),
-          posterStorageServiceProvider.overrideWithValue(posterStorage),
+          posterStorageServiceProvider.overrideWithValue(
+            posterStorageOverride ?? posterStorage,
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
@@ -130,6 +134,12 @@ void main() {
             FlutterQuillLocalizations.delegate,
           ],
           supportedLocales: const <Locale>[Locale('en'), Locale('id')],
+          builder: textScaler == null
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
           home: HomeScreen(
             onAddEntry: onAddEntry,
             onEditEntry: onEditEntry,
@@ -580,4 +590,195 @@ void main() {
       expect(find.text('Missing Poster Film'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'shows_filtered_empty_state_and_resets_filters_while_preserving_sort_order',
+    (tester) async {
+      await tester.runAsync(() async {
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'fe-alpha',
+            title: 'Alpha',
+            userRating: 7.0,
+            createdAt: 2000,
+          ),
+        );
+        await mediaRepo.upsertEntry(
+          _makeEntry(
+            id: 'fe-gamma',
+            title: 'Gamma',
+            userRating: 9.5,
+            createdAt: 1000,
+          ),
+        );
+      });
+
+      await pumpHomeScreen(tester);
+      expect(find.byType(PosterCard), findsNWidgets(2));
+
+      // Change sort order to Highest Rating before applying a non-matching filter.
+      final sortButton = find.byKey(const Key('home_sort_menu'));
+      await tester.ensureVisible(sortButton);
+      await tester.tap(sortButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rating Tertinggi'));
+      await waitForAsync(tester);
+
+      // Search for a term matching no entries.
+      await tester.enterText(find.byType(TextField), 'no_match_xyz');
+      await tester.pump(const Duration(milliseconds: 350));
+      await waitForAsync(tester);
+
+      expect(find.byIcon(Icons.search_off_rounded), findsOneWidget);
+      expect(find.text('Belum ada tontonan'), findsOneWidget);
+      expect(
+        find.text(
+          'Mulai catat film dan series yang kamu tonton, beri rating, dan simpan kesannya.',
+        ),
+        findsNothing,
+      );
+
+      final resetButton = find.descendant(
+        of: find.byType(OutlinedButton),
+        matching: find.text('Semua'),
+      );
+      expect(resetButton, findsOneWidget);
+      await tester.tap(resetButton);
+      await waitForAsync(tester);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      final resetFilter = container.read(entryFilterProvider);
+      expect(resetFilter.query, isEmpty);
+      expect(resetFilter.sortOrder, SortOrder.highestRating);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widgetList<PosterCard>(find.byType(PosterCard))
+            .map((card) => card.entry.title)
+            .toList(),
+        <String>['Gamma', 'Alpha'],
+      );
+    },
+  );
+
+  testWidgets('renders_poster_card_without_overflow_at_360dp_and_2x_text_scale', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'ts-1',
+          title: 'Everything Everywhere All at Once',
+          releaseYear: 2024,
+          userRating: 10.0,
+          isFavorite: true,
+          createdAt: 3000,
+        ),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'ts-2',
+          title: 'Oppenheimer',
+          releaseYear: 2023,
+          userRating: 8.5,
+          createdAt: 2000,
+        ),
+      );
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'ts-3',
+          title: 'Past Lives',
+          releaseYear: 2023,
+          userRating: 9.0,
+          createdAt: 1000,
+        ),
+      );
+    });
+
+    await pumpHomeScreen(
+      tester,
+      viewportSize: const Size(360, 800),
+      textScaler: const TextScaler.linear(2.0),
+    );
+
+    final grid = tester.widget<GridView>(find.byType(GridView));
+    final delegate =
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 3);
+    expect(tester.takeException(), isNull);
+    expect(find.text('2024'), findsOneWidget);
+    expect(find.text('10.0'), findsOneWidget);
+  });
+
+  testWidgets('deletes_entry_and_updates_ui_even_if_poster_file_delete_throws', (
+    tester,
+  ) async {
+    final pngBytes = _createValidPngBytes();
+    late String savedPoster;
+    late String savedBackdrop;
+    late File backdropFile;
+
+    await tester.runAsync(() async {
+      savedPoster = await posterStorage.savePosterBytes('fail1', pngBytes);
+      savedBackdrop = await posterStorage.saveBackdropBytes('fail1', pngBytes);
+      backdropFile = posterStorage.resolveFile(savedBackdrop)!;
+
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'fail1',
+          title: 'Blade Runner',
+          posterPath: savedPoster,
+          backdropPath: savedBackdrop,
+          createdAt: 1000,
+        ),
+      );
+    });
+
+    final failingStorage = _FailingPosterStorageService(
+      postersDirPath: posterStorage.postersDirPath,
+      failFilename: savedPoster,
+    );
+
+    await pumpHomeScreen(tester, posterStorageOverride: failingStorage);
+    expect(find.text('Blade Runner'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('poster_menu_fail1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Hapus'),
+      ),
+    );
+    await waitForAsync(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(await tester.runAsync(() => mediaRepo.getById('fail1')), isNull);
+    expect(backdropFile.existsSync(), isFalse);
+    expect(find.text('Blade Runner'), findsNothing);
+  });
+}
+
+class _FailingPosterStorageService extends PosterStorageService {
+  _FailingPosterStorageService({
+    required super.postersDirPath,
+    required this.failFilename,
+  });
+
+  final String failFilename;
+
+  @override
+  Future<void> deleteFile(String? relativeFilename) async {
+    if (relativeFilename == failFilename) {
+      throw const FileSystemException('Simulated poster delete failure');
+    }
+    return super.deleteFile(relativeFilename);
+  }
 }

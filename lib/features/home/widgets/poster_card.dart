@@ -117,35 +117,57 @@ class PosterCard extends ConsumerWidget {
                       const Spacer(),
                       if (entry.releaseYear != null || entry.userRating != null)
                         Row(
+                          mainAxisAlignment: entry.releaseYear != null
+                              ? MainAxisAlignment.spaceBetween
+                              : MainAxisAlignment.end,
                           children: <Widget>[
                             if (entry.releaseYear != null)
-                              Text(
-                                '${entry.releaseYear}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            const Spacer(),
-                            if (entry.userRating != null)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    size: 13,
-                                    color: AppColors.ratingStar,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    entry.userRating!.toStringAsFixed(1),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${entry.releaseYear}',
+                                    maxLines: 1,
                                     style: const TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.ratingStar,
+                                      color: AppColors.textSecondary,
                                     ),
                                   ),
-                                ],
+                                ),
+                              ),
+                            if (entry.releaseYear != null &&
+                                entry.userRating != null)
+                              const SizedBox(width: 4),
+                            if (entry.userRating != null)
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          size: 13,
+                                          color: AppColors.ratingStar,
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          entry.userRating!.toStringAsFixed(1),
+                                          maxLines: 1,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.ratingStar,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                           ],
                         ),
