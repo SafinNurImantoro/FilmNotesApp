@@ -13,10 +13,7 @@ class MediaRepository {
 
   final DatabaseHelper _databaseHelper;
 
-  Future<MediaEntry> upsertEntry(
-    MediaEntry entry, {
-    List<int>? tagIds,
-  }) async {
+  Future<MediaEntry> upsertEntry(MediaEntry entry, {List<int>? tagIds}) async {
     final trimmedTitle = _validateAndTrimTitle(entry.title);
     _validateUserRating(entry.userRating);
     _validateImageFilename(entry.posterPath, 'posterPath');
@@ -35,28 +32,30 @@ class MediaRepository {
         limit: 1,
       );
 
-      final updatedAt = entry.updatedAt > 0 ? entry.updatedAt : nowMs;
-
       if (existingRows.isEmpty) {
-        final watchedDate = entry.watchStatus == WatchStatus.watched &&
+        final watchedDate =
+            entry.watchStatus == WatchStatus.watched &&
                 entry.watchedDate == null
             ? _todayIsoDate()
             : entry.watchedDate;
         final createdAt = entry.createdAt > 0 ? entry.createdAt : nowMs;
+        final insertUpdatedAt = entry.updatedAt > 0 ? entry.updatedAt : nowMs;
         final toInsert = entry.copyWith(
           id: entryId,
           title: trimmedTitle,
           watchedDate: watchedDate,
           createdAt: createdAt,
-          updatedAt: updatedAt,
+          updatedAt: insertUpdatedAt,
         );
         await txn.insert('media_entries', toInsert.toMap());
       } else {
         final existing = existingRows.first;
-        final prevStatus =
-            WatchStatus.fromDbValue(existing['watch_status']! as String);
+        final prevStatus = WatchStatus.fromDbValue(
+          existing['watch_status']! as String,
+        );
         final existingCreatedAt = existing['created_at']! as int;
-        final watchedDate = prevStatus != WatchStatus.watched &&
+        final watchedDate =
+            prevStatus != WatchStatus.watched &&
                 entry.watchStatus == WatchStatus.watched &&
                 entry.watchedDate == null
             ? _todayIsoDate()
@@ -66,7 +65,7 @@ class MediaRepository {
           title: trimmedTitle,
           watchedDate: watchedDate,
           createdAt: existingCreatedAt,
-          updatedAt: updatedAt,
+          updatedAt: nowMs,
         );
         await txn.update(
           'media_entries',
@@ -86,13 +85,10 @@ class MediaRepository {
         if (uniqueTagIds.isNotEmpty) {
           final batch = txn.batch();
           for (final tagId in uniqueTagIds) {
-            batch.insert(
-              'entry_tags',
-              <String, Object?>{
-                'entry_id': entryId,
-                'tag_id': tagId,
-              },
-            );
+            batch.insert('entry_tags', <String, Object?>{
+              'entry_id': entryId,
+              'tag_id': tagId,
+            });
           }
           await batch.commit(noResult: true);
         }
@@ -120,10 +116,9 @@ class MediaRepository {
       return null;
     }
     final entryMap = rows.first;
-    final tagsByEntry = await _fetchTagsByEntryIds(
-      db,
-      <String>[entryMap['id']! as String],
-    );
+    final tagsByEntry = await _fetchTagsByEntryIds(db, <String>[
+      entryMap['id']! as String,
+    ]);
     return MediaEntry.fromMap(
       entryMap,
       tags: tagsByEntry[entryMap['id']! as String] ?? const <Tag>[],
@@ -174,8 +169,9 @@ class MediaRepository {
       whereArgs.add(filter.tagId);
     }
 
-    final whereSql =
-        whereClauses.isEmpty ? '' : 'WHERE ${whereClauses.join(' AND ')}';
+    final whereSql = whereClauses.isEmpty
+        ? ''
+        : 'WHERE ${whereClauses.join(' AND ')}';
     final orderBySql = _orderByClause(filter.sortOrder);
 
     final rows = await db.rawQuery(
@@ -196,11 +192,7 @@ class MediaRepository {
 
   Future<void> deleteEntry(String id) async {
     final db = await _databaseHelper.database;
-    await db.delete(
-      'media_entries',
-      where: 'id = ?',
-      whereArgs: <Object?>[id],
-    );
+    await db.delete('media_entries', where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
   Future<void> toggleFavorite(String id, bool isFavorite) async {
@@ -248,8 +240,9 @@ class MediaRepository {
         return;
       }
       final existing = existingRows.first;
-      final prevStatus =
-          WatchStatus.fromDbValue(existing['watch_status']! as String);
+      final prevStatus = WatchStatus.fromDbValue(
+        existing['watch_status']! as String,
+      );
       final existingWatchedDate = existing['watched_date'] as String?;
 
       final String? nextWatchedDate;
@@ -348,7 +341,11 @@ class MediaRepository {
     List<String> entryIds,
   ) async {
     final result = <String, List<Tag>>{};
-    for (var offset = 0; offset < entryIds.length; offset += _tagBatchChunkSize) {
+    for (
+      var offset = 0;
+      offset < entryIds.length;
+      offset += _tagBatchChunkSize
+    ) {
       final end = offset + _tagBatchChunkSize > entryIds.length
           ? entryIds.length
           : offset + _tagBatchChunkSize;

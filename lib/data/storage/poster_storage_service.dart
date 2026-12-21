@@ -26,6 +26,7 @@ class PosterStorageService {
 
   final String postersDirPath;
   final Map<String, Future<void>> _pendingWrites = <String, Future<void>>{};
+  final Set<String> _inFlightTempPaths = <String>{};
 
   /// Resizes (if wider than 600px) and compresses [bytes] as a JPEG poster for
   /// [entryId], returning the relative filename (`<entryId>_poster.jpg`).
@@ -84,6 +85,7 @@ class PosterStorageService {
     var deletedCount = 0;
     await for (final entity in dir.list(recursive: false, followLinks: false)) {
       if (entity is File &&
+          !_inFlightTempPaths.contains(p.normalize(p.absolute(entity.path))) &&
           !activeFilenames.contains(p.basename(entity.path))) {
         await entity.delete();
         deletedCount++;
@@ -139,6 +141,8 @@ class PosterStorageService {
       final tempNonce =
           '${DateTime.now().microsecondsSinceEpoch}_${_tempWriteCounter++}';
       final tempFile = File('$targetPath.$tempNonce.tmp');
+      final normalizedTempPath = p.normalize(p.absolute(tempFile.path));
+      _inFlightTempPaths.add(normalizedTempPath);
 
       try {
         await Directory(postersDirPath).create(recursive: true);
@@ -151,6 +155,8 @@ class PosterStorageService {
           }
         } catch (_) {}
         rethrow;
+      } finally {
+        _inFlightTempPaths.remove(normalizedTempPath);
       }
     });
 

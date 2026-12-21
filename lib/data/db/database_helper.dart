@@ -5,12 +5,13 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
-  DatabaseHelper({
-    required this.dbPath,
-    DatabaseFactory? databaseFactory,
-  }) : _databaseFactory = databaseFactory ?? sqflite.databaseFactory;
+  DatabaseHelper({required this.dbPath, DatabaseFactory? databaseFactory})
+    : _databaseFactory = databaseFactory ?? sqflite.databaseFactory;
 
   static const int schemaVersion = 1;
+  static const int _maxWalCheckpointAttempts = 3;
+  static const Duration _walCheckpointRetryDelay = Duration(milliseconds: 50);
+  static int _snapshotCounter = 0;
 
   static const List<String> defaultTags = <String>[
     'Action',
@@ -33,6 +34,7 @@ class DatabaseHelper {
 
   Database? _db;
   Future<Database>? _openFuture;
+  final Map<String, Future<void>> _pendingSnapshots = <String, Future<void>>{};
 
   Future<Database> get database async {
     final existing = _db;
@@ -136,13 +138,7 @@ class DatabaseHelper {
   Future<void> _seedDefaultTags(Database db) async {
     final batch = db.batch();
     for (final name in defaultTags) {
-      batch.insert(
-        'tags',
-        <String, Object?>{
-          'name': name,
-          'is_default': 1,
-        },
-      );
+      batch.insert('tags', <String, Object?>{'name': name, 'is_default': 1});
     }
     await batch.commit(noResult: true);
   }
@@ -182,38 +178,90 @@ class DatabaseHelper {
     return major > 3 || (major == 3 && minor >= 27);
   }
 
+  static bool isWalCheckpointComplete(List<Map<String, Object?>> rows) {
+    if (rows.isEmpty) {
+      return false;
+    }
+    final row = rows.first;
+    final busy = row['busy'];
+    final log = row['log'];
+    final checkpointed = row['checkpointed'];
+    if (busy is! num || log is! num || checkpointed is! num) {
+      return false;
+    }
+    return busy == 0 && (log < 0 || checkpointed >= log);
+  }
+
   Future<void> createSnapshotTo(String destinationPath) async {
-    final db = await database;
-    final destinationFile = File(destinationPath);
-    await destinationFile.parent.create(recursive: true);
-    final tempPath = '$destinationPath.tmp';
-    final tempFile = File(tempPath);
-    if (await tempFile.exists()) {
-      await tempFile.delete();
-    }
-    try {
-      final versionRows = await db.rawQuery('SELECT sqlite_version()');
-      final version = versionRows.isNotEmpty
-          ? (versionRows.first.values.first?.toString() ?? '')
-          : '';
-      if (supportsVacuumInto(version)) {
-        final escapedPath = tempPath.replaceAll("'", "''");
-        await db.execute("VACUUM INTO '$escapedPath'");
-      } else {
-        if (dbPath == inMemoryDatabasePath) {
-          throw UnsupportedError(
-            'Legacy snapshot fallback requires a file-backed database.',
-          );
+    final lockKey = p.normalize(p.absolute(destinationPath));
+    await _withSnapshotLock(lockKey, () async {
+      final db = await database;
+      final destinationFile = File(destinationPath);
+      await destinationFile.parent.create(recursive: true);
+      final tempPath =
+          '$destinationPath.${DateTime.now().microsecondsSinceEpoch}_${_snapshotCounter++}.tmp';
+      final tempFile = File(tempPath);
+      try {
+        final versionRows = await db.rawQuery('SELECT sqlite_version()');
+        final version = versionRows.isNotEmpty
+            ? (versionRows.first.values.first?.toString() ?? '')
+            : '';
+        if (supportsVacuumInto(version)) {
+          final escapedPath = tempPath.replaceAll("'", "''");
+          await db.execute("VACUUM INTO '$escapedPath'");
+        } else {
+          if (dbPath == inMemoryDatabasePath) {
+            throw UnsupportedError(
+              'Legacy snapshot fallback requires a file-backed database.',
+            );
+          }
+          var checkpointComplete = false;
+          for (
+            var attempt = 0;
+            attempt < _maxWalCheckpointAttempts;
+            attempt++
+          ) {
+            final checkpointRows = await db.rawQuery(
+              'PRAGMA wal_checkpoint(FULL);',
+            );
+            if (isWalCheckpointComplete(checkpointRows)) {
+              checkpointComplete = true;
+              break;
+            }
+            if (attempt < _maxWalCheckpointAttempts - 1) {
+              await Future<void>.delayed(_walCheckpointRetryDelay);
+            }
+          }
+          if (!checkpointComplete) {
+            throw StateError(
+              'SQLite WAL checkpoint could not complete before snapshot.',
+            );
+          }
+          await File(dbPath).copy(tempPath);
         }
-        await db.rawQuery('PRAGMA wal_checkpoint(FULL);');
-        await File(dbPath).copy(tempPath);
+        await tempFile.rename(destinationPath);
+      } catch (_) {
+        if (await tempFile.exists()) {
+          await tempFile.delete();
+        }
+        rethrow;
       }
-      await tempFile.rename(destinationPath);
-    } catch (_) {
-      if (await tempFile.exists()) {
-        await tempFile.delete();
+    });
+  }
+
+  Future<T> _withSnapshotLock<T>(
+    String destinationKey,
+    Future<T> Function() action,
+  ) {
+    final previous = _pendingSnapshots[destinationKey] ?? Future<void>.value();
+    final current = previous.catchError((Object _) {}).then((_) => action());
+    final tracked = current.then<void>((_) {}, onError: (Object _) {});
+    _pendingSnapshots[destinationKey] = tracked;
+    tracked.whenComplete(() {
+      if (identical(_pendingSnapshots[destinationKey], tracked)) {
+        _pendingSnapshots.remove(destinationKey);
       }
-      rethrow;
-    }
+    });
+    return current;
   }
 }

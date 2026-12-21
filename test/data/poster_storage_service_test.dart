@@ -243,6 +243,34 @@ void main() {
       expect(deletedCount, 0);
     });
 
+    test('pruneOrphans_overlapping_savePosterBytes_preserves_valid_jpeg_and_prunes_stale_tmp', () async {
+      await Directory(postersDirPath).create(recursive: true);
+      final staleTmp = File(p.join(postersDirPath, 'stale.tmp'));
+      await staleTmp.writeAsBytes(<int>[1, 2, 3]);
+
+      final input = _createPngBytes(width: 800, height: 1200);
+      final results = await Future.wait<Object>(<Future<Object>>[
+        service.savePosterBytes('concurrent-id', input),
+        service.pruneOrphans(<String>{'concurrent-id_poster.jpg'}),
+      ]);
+
+      expect(results[0], 'concurrent-id_poster.jpg');
+      expect(results[1], 1);
+      expect(await staleTmp.exists(), isFalse);
+
+      final savedFile = File(
+        p.join(postersDirPath, 'concurrent-id_poster.jpg'),
+      );
+      expect(await savedFile.exists(), isTrue);
+      final decoded = img.decodeJpg(await savedFile.readAsBytes());
+      expect(decoded, isNotNull);
+      expect(decoded!.width, 600);
+      expect(decoded.height, 900);
+
+      final entries = await Directory(postersDirPath).list().toList();
+      expect(entries.where((e) => e.path.endsWith('.tmp')), isEmpty);
+    });
+
     test('rejects invalid entryId values', () async {
       final input = _createPngBytes(width: 100, height: 150);
       const invalidIds = <String>[
