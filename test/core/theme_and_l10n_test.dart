@@ -56,9 +56,12 @@ void main() {
         ),
       );
 
-      expect(l10n.navHome, isNotEmpty);
-      expect(l10n.navStats, isNotEmpty);
-      expect(l10n.navSettings, isNotEmpty);
+      expect(l10n.localeName, 'en');
+      expect(l10n.navHome, 'Home');
+      expect(l10n.navStats, 'Stats');
+      expect(l10n.navSettings, 'Settings');
+      expect(l10n.actionDelete, 'Delete');
+      expect(l10n.statusWatched, 'Watched');
       expect(l10n.tmdbAttribution, expectedAttribution);
     });
 
@@ -80,9 +83,12 @@ void main() {
         ),
       );
 
-      expect(l10n.navHome, isNotEmpty);
-      expect(l10n.navStats, isNotEmpty);
-      expect(l10n.navSettings, isNotEmpty);
+      expect(l10n.localeName, 'id');
+      expect(l10n.navHome, 'Home');
+      expect(l10n.navStats, 'Stats');
+      expect(l10n.navSettings, 'Settings');
+      expect(l10n.actionDelete, 'Hapus');
+      expect(l10n.statusWatched, 'Selesai');
       expect(l10n.tmdbAttribution, expectedAttribution);
     });
   });
