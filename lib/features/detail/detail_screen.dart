@@ -31,6 +31,8 @@ class DetailScreen extends ConsumerStatefulWidget {
 
 class _DetailScreenState extends ConsumerState<DetailScreen> {
   bool _synopsisExpanded = false;
+  bool _isDeleted = false;
+  MediaEntry? _lastEntry;
 
   void _showNotice(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -199,8 +201,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       return;
     }
 
-    final mediaRepo = ref.read(mediaRepositoryProvider);
-    final posterStorage = ref.read(posterStorageServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
+    final posterStorage = container.read(posterStorageServiceProvider);
     try {
       await mediaRepo.deleteEntry(entry.id);
     } catch (error) {
@@ -210,6 +213,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
+
+    _isDeleted = true;
+    _lastEntry = entry;
 
     for (final filename in <String?>[entry.posterPath, entry.backdropPath]) {
       if (filename == null || filename.isEmpty) {
@@ -222,11 +228,14 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       }
     }
 
-    if (!mounted) {
-      return;
+    if (mounted) {
+      Navigator.of(context).pop();
     }
-    ref.read(dataVersionProvider.notifier).state++;
-    Navigator.of(context).pop();
+    try {
+      container.read(dataVersionProvider.notifier).state++;
+    } on StateError {
+      // ProviderScope may already be disposed in teardown.
+    }
   }
 
   static String _buildMetadataLine(AppLocalizations l10n, MediaEntry entry) {
@@ -279,7 +288,12 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       );
     }
 
-    final entry = entryAsync.value;
+    if (entryAsync.value != null) {
+      _lastEntry = entryAsync.value;
+    }
+    final entry = _isDeleted
+        ? (_lastEntry ?? entryAsync.value)
+        : entryAsync.value;
     if (entry == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
@@ -472,12 +486,18 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                     initialPlainText: entry.notesPlainText,
                     lastEditedMs: entry.notesUpdatedAt,
                     onSave: (deltaJson, plainText) async {
+                      if (_isDeleted) {
+                        return;
+                      }
                       await mediaRepo.updateNotes(
                         entry.id,
                         deltaJson: deltaJson,
                         plainText: plainText,
                         updatedAtMs: DateTime.now().millisecondsSinceEpoch,
                       );
+                      if (_isDeleted) {
+                        return;
+                      }
                       try {
                         container.read(dataVersionProvider.notifier).state++;
                       } on StateError {

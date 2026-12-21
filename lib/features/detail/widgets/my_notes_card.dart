@@ -218,18 +218,16 @@ class _MyNotesCardState extends State<MyNotesCard> {
                 color: AppColors.primary,
               ),
               const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  l10n.notesTitle,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+              Text(
+                l10n.notesTitle,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(width: 8),
-              Flexible(
+              Expanded(
                 child: Text(
                   statusText,
                   maxLines: 1,

@@ -307,6 +307,78 @@ void main() {
         expect(saves[2].$2, 'Opening scene was haunting!');
       },
     );
+
+    testWidgets(
+      'my_notes_card_header_gives_status_label_expanded_right_aligned_space',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(360, 800);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: MyNotesCard(
+                  initialDeltaJson: null,
+                  initialPlainText: null,
+                  lastEditedMs: DateTime(2026, 12, 21, 23, 46).millisecondsSinceEpoch,
+                  onSave: (deltaJson, plainText) async {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final titleFinder = find.text('My Notes');
+        final statusFinder = find.text('Terakhir diubah: 21/12/2026 23:46');
+        expect(titleFinder, findsOneWidget);
+        expect(statusFinder, findsOneWidget);
+
+        // Title is plain Text (not wrapped in Expanded inside MyNotesCard).
+        expect(
+          find.descendant(
+            of: find.byType(MyNotesCard),
+            matching: find.ancestor(
+              of: titleFinder,
+              matching: find.byType(Expanded),
+            ),
+          ),
+          findsNothing,
+        );
+
+        // Status label sits directly inside Expanded and uses right alignment.
+        final statusWidget = tester.widget<Text>(statusFinder);
+        expect(statusWidget.textAlign, TextAlign.right);
+        expect(statusWidget.maxLines, 1);
+        expect(statusWidget.overflow, TextOverflow.ellipsis);
+        expect(
+          find.descendant(
+            of: find.byType(MyNotesCard),
+            matching: find.ancestor(
+              of: statusFinder,
+              matching: find.byType(Expanded),
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        // Status label uses all remaining header width rather than a 50/50 split.
+        final headerRow = find
+            .ancestor(of: titleFinder, matching: find.byType(Row))
+            .first;
+        final rowWidth = tester.getSize(headerRow).width;
+        final titleWidth = tester.getSize(titleFinder).width;
+        final statusWidth = tester.getSize(statusFinder).width;
+        const iconAndGaps = 20.0 + 6.0 + 8.0;
+        final remainingWidth = rowWidth - iconAndGaps - titleWidth;
+        expect(statusWidth, closeTo(remainingWidth, 0.5));
+        expect(statusWidth, greaterThan((rowWidth - iconAndGaps) * 0.5));
+      },
+    );
   });
 
   group('DetailScreen & HomeScreen integration', () {
@@ -634,5 +706,139 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'detail_screen_delete_with_dirty_notes_skips_flush_and_empty_flash',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(400, 900);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final spyRepo = _SpyMediaRepository(dbHelper);
+        await tester.runAsync(() async {
+          await spyRepo.upsertEntry(
+            const MediaEntry(
+              id: 'del-dirty',
+              mediaType: MediaType.movie,
+              title: 'Past Lives',
+              releaseYear: 2023,
+              createdAt: 1700000000000,
+              updatedAt: 1700000000000,
+            ),
+          );
+        });
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    key: const Key('push_detail_dirty'),
+                    onPressed: () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const DetailScreen(entryId: 'del-dirty'),
+                        ),
+                      );
+                    },
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseHelperProvider.overrideWithValue(dbHelper),
+              posterStorageServiceProvider.overrideWithValue(posterStorage),
+              mediaRepositoryProvider.overrideWithValue(spyRepo),
+            ],
+          ),
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byKey(const Key('push_detail_dirty'))),
+        );
+        final initialDataVersion = container.read(dataVersionProvider);
+
+        await tester.tap(find.byKey(const Key('push_detail_dirty')));
+        await waitForAsync(tester);
+        expect(find.text('Past Lives'), findsOneWidget);
+
+        // Make notes dirty without saving or waiting for the 2s debounce.
+        final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+        editor.controller.document.insert(0, 'Unsaved before delete');
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // Open more menu -> Delete -> Confirm.
+        final moreMenu = find.byKey(const Key('detail_more_menu'));
+        await tester.ensureVisible(moreMenu);
+        await tester.pumpAndSettle();
+        await tester.tap(moreMenu);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hapus'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Hapus'),
+          ),
+        );
+
+        // Step through the exit transition and verify empty state never flashes.
+        for (var i = 0; i < 12; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 15)),
+          );
+          await tester.pump(const Duration(milliseconds: 40));
+          expect(find.text('Belum ada tontonan'), findsNothing);
+        }
+        await waitForAsync(tester);
+
+        expect(find.byKey(const Key('push_detail_dirty')), findsOneWidget);
+        expect(find.byType(DetailScreen), findsNothing);
+        expect(spyRepo.deleteEntryCalls, 1);
+        expect(spyRepo.updateNotesCalls, 0);
+        expect(container.read(dataVersionProvider), initialDataVersion + 1);
+        expect(
+          await tester.runAsync<MediaEntry?>(
+            () => mediaRepo.getById('del-dirty'),
+          ),
+          isNull,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
+}
+
+class _SpyMediaRepository extends MediaRepository {
+  _SpyMediaRepository(super.databaseHelper);
+
+  int updateNotesCalls = 0;
+  int deleteEntryCalls = 0;
+
+  @override
+  Future<void> updateNotes(
+    String id, {
+    required String? deltaJson,
+    required String? plainText,
+    required int updatedAtMs,
+  }) {
+    updateNotesCalls++;
+    return super.updateNotes(
+      id,
+      deltaJson: deltaJson,
+      plainText: plainText,
+      updatedAtMs: updatedAtMs,
+    );
+  }
+
+  @override
+  Future<void> deleteEntry(String id) {
+    deleteEntryCalls++;
+    return super.deleteEntry(id);
+  }
 }
