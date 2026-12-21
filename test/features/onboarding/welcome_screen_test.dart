@@ -297,6 +297,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MainShell), findsOneWidget);
+      final navBorderBox = tester.widget<DecoratedBox>(
+        find.ancestor(
+          of: find.byType(NavigationBar),
+          matching: find.byType(DecoratedBox),
+        ).first,
+      );
+      expect(navBorderBox.position, DecorationPosition.foreground);
+      expect(
+        navBorderBox.decoration,
+        const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+      );
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
       expect(find.text('No entries yet'), findsOneWidget);
 

@@ -50,6 +50,7 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
       bottomNavigationBar: DecoratedBox(
+        position: DecorationPosition.foreground,
         decoration: const BoxDecoration(
           border: Border(
             top: BorderSide(color: AppColors.border),
