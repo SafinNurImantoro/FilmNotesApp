@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -35,6 +36,7 @@ Widget _wrapWithApp(
   Widget child, {
   Locale locale = const Locale('id'),
   List<Override> overrides = const <Override>[],
+  TextScaler? textScaler,
 }) {
   return ProviderScope(
     overrides: overrides,
@@ -46,6 +48,12 @@ Widget _wrapWithApp(
         FlutterQuillLocalizations.delegate,
       ],
       supportedLocales: const <Locale>[Locale('en'), Locale('id')],
+      builder: textScaler == null
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: child!,
+            ),
       home: child,
     ),
   );
@@ -93,6 +101,19 @@ void main() {
       expect(slider.max, 10.0);
       expect(slider.divisions, 19);
       expect(slider.value, 7.5);
+
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('rating_decrement_button')))
+            .tooltip,
+        '−0.5',
+      );
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('rating_increment_button')))
+            .tooltip,
+        '+0.5',
+      );
 
       await tester.tap(find.byKey(const Key('rating_increment_button')));
       await tester.pump();
@@ -171,6 +192,32 @@ void main() {
       expect(
         mapEditor.controller.document.toPlainText().trimRight(),
         'Map fallback',
+      );
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: MyNotesCard(
+                key: const ValueKey<String>('empty_list_delta'),
+                initialDeltaJson: '[]',
+                initialPlainText: 'Empty list fallback',
+                lastEditedMs: null,
+                onSave: (deltaJson, plainText) async {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final emptyListEditor = tester.widget<QuillEditor>(
+        find.byType(QuillEditor),
+      );
+      expect(
+        emptyListEditor.controller.document.toPlainText().trimRight(),
+        'Empty list fallback',
       );
     });
 
@@ -811,6 +858,162 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'detail_screen_hero_header_expands_without_overlap_at_360dp_2x_text_scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(360, 800);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.runAsync(() async {
+          await mediaRepo.upsertEntry(
+            const MediaEntry(
+              id: 'hero-scale',
+              mediaType: MediaType.movie,
+              title:
+                  'Everything Everywhere All at Once Extended Director Cut Edition',
+              originalTitle:
+                  'Everything Everywhere All at Once (Original Theatrical Festival Release)',
+              releaseYear: 2022,
+              runtimeMinutes: 139,
+              createdAt: 1700000000000,
+              updatedAt: 1700000000000,
+            ),
+          );
+        });
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const DetailScreen(entryId: 'hero-scale'),
+            textScaler: const TextScaler.linear(2.0),
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseHelperProvider.overrideWithValue(dbHelper),
+              posterStorageServiceProvider.overrideWithValue(posterStorage),
+            ],
+          ),
+        );
+        await waitForAsync(tester);
+
+        expect(tester.takeException(), isNull);
+        final actionsRect = tester.getRect(
+          find.byKey(const Key('detail_hero_actions')),
+        );
+        final titleRect = tester.getRect(
+          find.byKey(const Key('detail_hero_title')),
+        );
+        expect(actionsRect.bottom, lessThanOrEqualTo(titleRect.top));
+      },
+    );
+
+    testWidgets(
+      'detail_screen_bumps_data_version_when_popped_mid_mutation',
+      (tester) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(400, 900);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final delayedRepo = _SpyMediaRepository(dbHelper);
+        await tester.runAsync(() async {
+          await delayedRepo.upsertEntry(
+            const MediaEntry(
+              id: 'mid-mut',
+              mediaType: MediaType.movie,
+              title: 'Arrival',
+              releaseYear: 2016,
+              watchStatus: WatchStatus.wantToWatch,
+              createdAt: 1700000000000,
+              updatedAt: 1700000000000,
+            ),
+          );
+        });
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    key: const Key('push_mid_mut'),
+                    onPressed: () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const DetailScreen(entryId: 'mid-mut'),
+                        ),
+                      );
+                    },
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseHelperProvider.overrideWithValue(dbHelper),
+              posterStorageServiceProvider.overrideWithValue(posterStorage),
+              mediaRepositoryProvider.overrideWithValue(delayedRepo),
+            ],
+          ),
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byKey(const Key('push_mid_mut'))),
+        );
+        var expectedVersion = container.read(dataVersionProvider);
+
+        // 1. Pop mid toggleFavorite.
+        delayedRepo.toggleFavoriteCompleter = Completer<void>();
+        await tester.tap(find.byKey(const Key('push_mid_mut')));
+        await waitForAsync(tester);
+        await tester.tap(find.byKey(const Key('detail_favorite_button')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('detail_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailScreen), findsNothing);
+        delayedRepo.toggleFavoriteCompleter!.complete();
+        await waitForAsync(tester);
+        expectedVersion++;
+        expect(container.read(dataVersionProvider), expectedVersion);
+
+        // 2. Pop mid updateRating.
+        delayedRepo.updateRatingCompleter = Completer<void>();
+        await tester.tap(find.byKey(const Key('push_mid_mut')));
+        await waitForAsync(tester);
+        await tester.tap(find.byKey(const Key('detail_rating_pill')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('rating_save_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('detail_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailScreen), findsNothing);
+        delayedRepo.updateRatingCompleter!.complete();
+        await waitForAsync(tester);
+        expectedVersion++;
+        expect(container.read(dataVersionProvider), expectedVersion);
+
+        // 3. Pop mid updateStatus.
+        delayedRepo.updateStatusCompleter = Completer<void>();
+        await tester.tap(find.byKey(const Key('push_mid_mut')));
+        await waitForAsync(tester);
+        await tester.tap(find.byKey(const Key('detail_status_pill')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lagi Nonton'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('detail_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailScreen), findsNothing);
+        delayedRepo.updateStatusCompleter!.complete();
+        await waitForAsync(tester);
+        expectedVersion++;
+        expect(container.read(dataVersionProvider), expectedVersion);
+
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
 
@@ -819,6 +1022,37 @@ class _SpyMediaRepository extends MediaRepository {
 
   int updateNotesCalls = 0;
   int deleteEntryCalls = 0;
+  Completer<void>? toggleFavoriteCompleter;
+  Completer<void>? updateRatingCompleter;
+  Completer<void>? updateStatusCompleter;
+
+  @override
+  Future<void> toggleFavorite(String id, bool isFavorite) async {
+    if (toggleFavoriteCompleter != null) {
+      await toggleFavoriteCompleter!.future;
+    }
+    return super.toggleFavorite(id, isFavorite);
+  }
+
+  @override
+  Future<void> updateRating(String id, double? userRating) async {
+    if (updateRatingCompleter != null) {
+      await updateRatingCompleter!.future;
+    }
+    return super.updateRating(id, userRating);
+  }
+
+  @override
+  Future<void> updateStatus(
+    String id,
+    WatchStatus watchStatus, {
+    String? watchedDate,
+  }) async {
+    if (updateStatusCompleter != null) {
+      await updateStatusCompleter!.future;
+    }
+    return super.updateStatus(id, watchStatus, watchedDate: watchedDate);
+  }
 
   @override
   Future<void> updateNotes(

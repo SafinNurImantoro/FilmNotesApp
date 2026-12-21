@@ -39,7 +39,8 @@ class PosterCard extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border),
@@ -83,8 +84,8 @@ class PosterCard extends ConsumerWidget {
                         ),
                       ),
                     Positioned(
-                      top: 4,
-                      right: 4,
+                      top: 0,
+                      right: 0,
                       child: _CardPopupMenu(
                         entryId: entry.id,
                         isFavorite: entry.isFavorite,
@@ -296,20 +297,30 @@ class _CardPopupMenu extends StatelessWidget {
           ),
         ),
       ],
-      child: Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: AppColors.background.withValues(alpha: 0.72),
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: AppColors.border.withValues(alpha: 0.8),
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4, right: 4),
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: AppColors.background.withValues(alpha: 0.72),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.border.withValues(alpha: 0.8),
+                ),
+              ),
+              child: const Icon(
+                Icons.more_horiz_rounded,
+                size: 16,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
-        ),
-        child: const Icon(
-          Icons.more_horiz_rounded,
-          size: 16,
-          color: AppColors.textPrimary,
         ),
       ),
     );

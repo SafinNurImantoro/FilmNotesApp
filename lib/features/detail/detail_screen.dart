@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_delete_entry.dart';
 import '../../data/db/models/media_entry.dart';
 import '../../l10n/app_localizations.dart';
 import 'widgets/my_notes_card.dart';
@@ -41,10 +42,10 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
   }
 
   Future<void> _toggleFavorite(MediaEntry entry) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
     try {
-      await ref
-          .read(mediaRepositoryProvider)
-          .toggleFavorite(entry.id, !entry.isFavorite);
+      await mediaRepo.toggleFavorite(entry.id, !entry.isFavorite);
     } catch (error) {
       if (!mounted) {
         return;
@@ -52,10 +53,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
-    if (!mounted) {
-      return;
-    }
-    ref.read(dataVersionProvider.notifier).state++;
+    bumpDataVersion(container);
   }
 
   Future<void> _pickRating(MediaEntry entry) async {
@@ -66,8 +64,10 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     if (result == null || !mounted) {
       return;
     }
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
     try {
-      await ref.read(mediaRepositoryProvider).updateRating(entry.id, result.value);
+      await mediaRepo.updateRating(entry.id, result.value);
     } catch (error) {
       if (!mounted) {
         return;
@@ -75,10 +75,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
-    if (!mounted) {
-      return;
-    }
-    ref.read(dataVersionProvider.notifier).state++;
+    bumpDataVersion(container);
   }
 
   Future<void> _showStatusSheet(MediaEntry entry) async {
@@ -147,8 +144,10 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     if (selected == null || selected == entry.watchStatus || !mounted) {
       return;
     }
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
     try {
-      await ref.read(mediaRepositoryProvider).updateStatus(entry.id, selected);
+      await mediaRepo.updateStatus(entry.id, selected);
     } catch (error) {
       if (!mounted) {
         return;
@@ -156,10 +155,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
-    if (!mounted) {
-      return;
-    }
-    ref.read(dataVersionProvider.notifier).state++;
+    bumpDataVersion(container);
   }
 
   void _handleEdit(MediaEntry entry) {
@@ -171,71 +167,27 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
   }
 
   Future<void> _confirmAndDelete(MediaEntry entry) async {
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final errorColor = Theme.of(dialogContext).colorScheme.error;
-        final onErrorColor = Theme.of(dialogContext).colorScheme.onError;
-        return AlertDialog(
-          title: Text(l10n.detailDeleteTitle),
-          content: Text(l10n.detailDeleteBody(entry.title)),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.actionCancel),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: errorColor,
-                foregroundColor: onErrorColor,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.actionDelete),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-
     final container = ProviderScope.containerOf(context, listen: false);
     final mediaRepo = container.read(mediaRepositoryProvider);
     final posterStorage = container.read(posterStorageServiceProvider);
-    try {
-      await mediaRepo.deleteEntry(entry.id);
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      _showNotice('$error');
+    final deleted = await confirmAndDeleteEntry(
+      context: context,
+      entry: entry,
+      mediaRepository: mediaRepo,
+      posterStorage: posterStorage,
+      onError: _showNotice,
+      onDeleted: () {
+        _isDeleted = true;
+        _lastEntry = entry;
+      },
+    );
+    if (!deleted) {
       return;
     }
-
-    _isDeleted = true;
-    _lastEntry = entry;
-
-    for (final filename in <String?>[entry.posterPath, entry.backdropPath]) {
-      if (filename == null || filename.isEmpty) {
-        continue;
-      }
-      try {
-        await posterStorage.deleteFile(filename);
-      } catch (error) {
-        debugPrint('Failed to delete local image "$filename": $error');
-      }
-    }
-
     if (mounted) {
       Navigator.of(context).pop();
     }
-    try {
-      container.read(dataVersionProvider.notifier).state++;
-    } on StateError {
-      // ProviderScope may already be disposed in teardown.
-    }
+    bumpDataVersion(container);
   }
 
   static String _buildMetadataLine(AppLocalizations l10n, MediaEntry entry) {
@@ -370,16 +322,20 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                               color: AppColors.ratingStar,
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              entry.userRating != null
-                                  ? '${entry.userRating!.toStringAsFixed(1)} / 10'
-                                  : l10n.detailNotRated,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: entry.userRating != null
-                                    ? AppColors.ratingStar
-                                    : AppColors.textSecondary,
+                            Flexible(
+                              child: Text(
+                                entry.userRating != null
+                                    ? '${entry.userRating!.toStringAsFixed(1)} / 10'
+                                    : l10n.detailNotRated,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: entry.userRating != null
+                                      ? AppColors.ratingStar
+                                      : AppColors.textSecondary,
+                                ),
                               ),
                             ),
                           ],
@@ -416,12 +372,16 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Text(
-                              _statusLabel(l10n, entry.watchStatus),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
+                            Flexible(
+                              child: Text(
+                                _statusLabel(l10n, entry.watchStatus),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -498,11 +458,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                       if (_isDeleted) {
                         return;
                       }
-                      try {
-                        container.read(dataVersionProvider.notifier).state++;
-                      } on StateError {
-                        // ProviderScope may already be disposed in teardown.
-                      }
+                      bumpDataVersion(container);
                     },
                   ),
                 ],
@@ -541,204 +497,218 @@ class _HeroHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
-    final headerHeight = topPadding + 236;
     final showOriginalTitle =
         entry.originalTitle != null &&
         entry.originalTitle!.trim().isNotEmpty &&
         entry.originalTitle!.trim() != entry.title.trim();
 
-    return SizedBox(
-      height: headerHeight,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: topPadding + 236),
       child: Stack(
-        fit: StackFit.expand,
         children: <Widget>[
-          if (backgroundFile != null)
-            ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Image.file(
-                  backgroundFile!,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const _HeroGradientFallback(),
-                ),
-              ),
-            )
-          else
-            const _HeroGradientFallback(),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  AppColors.background.withValues(alpha: 0.45),
-                  AppColors.background.withValues(alpha: 0.72),
-                  AppColors.background,
-                ],
-                stops: const <double>[0.0, 0.55, 1.0],
-              ),
-            ),
+          Positioned.fill(
+            child: backgroundFile != null
+                ? ClipRect(
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Image.file(
+                        backgroundFile!,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const _HeroGradientFallback(),
+                      ),
+                    ),
+                  )
+                : const _HeroGradientFallback(),
           ),
-          Positioned(
-            top: topPadding + 8,
-            left: 12,
-            right: 12,
-            child: Row(
-              children: <Widget>[
-                _CircleIconButton(
-                  key: const Key('detail_back_button'),
-                  icon: Icons.arrow_back_rounded,
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: onBack,
-                ),
-                const Spacer(),
-                _CircleIconButton(
-                  key: const Key('detail_favorite_button'),
-                  icon: entry.isFavorite
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                  iconColor: entry.isFavorite
-                      ? AppColors.primary
-                      : AppColors.textPrimary,
-                  tooltip: entry.isFavorite
-                      ? l10n.actionUnfavorite
-                      : l10n.actionFavorite,
-                  onPressed: onToggleFavorite,
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<_DetailMenuAction>(
-                  key: const Key('detail_more_menu'),
-                  tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-                  color: AppColors.elevatedSurface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  onSelected: (action) {
-                    switch (action) {
-                      case _DetailMenuAction.edit:
-                        onEdit();
-                      case _DetailMenuAction.delete:
-                        onDelete();
-                    }
-                  },
-                  itemBuilder: (context) => <PopupMenuEntry<_DetailMenuAction>>[
-                    PopupMenuItem<_DetailMenuAction>(
-                      value: _DetailMenuAction.edit,
-                      child: Row(
-                        children: <Widget>[
-                          const Icon(Icons.edit_outlined, size: 18),
-                          const SizedBox(width: 10),
-                          Text(l10n.actionEdit),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem<_DetailMenuAction>(
-                      value: _DetailMenuAction.delete,
-                      child: Row(
-                        children: <Widget>[
-                          Icon(
-                            Icons.delete_outline_rounded,
-                            size: 18,
-                            color: errorColor,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            l10n.actionDelete,
-                            style: TextStyle(color: errorColor),
-                          ),
-                        ],
-                      ),
-                    ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    AppColors.background.withValues(alpha: 0.45),
+                    AppColors.background.withValues(alpha: 0.72),
+                    AppColors.background,
                   ],
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.background.withValues(alpha: 0.65),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.border.withValues(alpha: 0.85),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.more_vert_rounded,
-                      size: 20,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+                  stops: const <double>[0.0, 0.55, 1.0],
                 ),
-              ],
+              ),
             ),
           ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 8,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          Padding(
+            padding: EdgeInsets.fromLTRB(0, topPadding + 8, 0, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Container(
-                  width: 108,
-                  height: 162,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: AppColors.background.withValues(alpha: 0.65),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
+                Padding(
+                  key: const Key('detail_hero_actions'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: <Widget>[
+                      _CircleIconButton(
+                        key: const Key('detail_back_button'),
+                        icon: Icons.arrow_back_rounded,
+                        tooltip:
+                            MaterialLocalizations.of(context).backButtonTooltip,
+                        onPressed: onBack,
                       ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: posterFile != null
-                      ? Image.file(
-                          posterFile!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const _PosterPlaceholder(),
-                        )
-                      : const _PosterPlaceholder(),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          entry.title,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
+                      const Spacer(),
+                      _CircleIconButton(
+                        key: const Key('detail_favorite_button'),
+                        icon: entry.isFavorite
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        iconColor: entry.isFavorite
+                            ? AppColors.primary
+                            : AppColors.textPrimary,
+                        tooltip: entry.isFavorite
+                            ? l10n.actionUnfavorite
+                            : l10n.actionFavorite,
+                        onPressed: onToggleFavorite,
+                      ),
+                      const SizedBox(width: 8),
+                      PopupMenuButton<_DetailMenuAction>(
+                        key: const Key('detail_more_menu'),
+                        tooltip:
+                            MaterialLocalizations.of(context).showMenuTooltip,
+                        color: AppColors.elevatedSurface,
+                        surfaceTintColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(color: AppColors.border),
+                        ),
+                        onSelected: (action) {
+                          switch (action) {
+                            case _DetailMenuAction.edit:
+                              onEdit();
+                            case _DetailMenuAction.delete:
+                              onDelete();
+                          }
+                        },
+                        itemBuilder: (context) =>
+                            <PopupMenuEntry<_DetailMenuAction>>[
+                              PopupMenuItem<_DetailMenuAction>(
+                                value: _DetailMenuAction.edit,
+                                child: Row(
+                                  children: <Widget>[
+                                    const Icon(Icons.edit_outlined, size: 18),
+                                    const SizedBox(width: 10),
+                                    Text(l10n.actionEdit),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem<_DetailMenuAction>(
+                                value: _DetailMenuAction.delete,
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: errorColor,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      l10n.actionDelete,
+                                      style: TextStyle(color: errorColor),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.background.withValues(alpha: 0.65),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.border.withValues(alpha: 0.85),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.more_vert_rounded,
+                            size: 20,
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        if (showOriginalTitle) ...<Widget>[
-                          const SizedBox(height: 4),
-                          Text(
-                            entry.originalTitle!.trim(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Container(
+                        width: 108,
+                        height: 162,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: AppColors.background.withValues(
+                                alpha: 0.65,
+                              ),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
                             ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: posterFile != null
+                            ? Image.file(
+                                posterFile!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const _PosterPlaceholder(),
+                              )
+                            : const _PosterPlaceholder(),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                entry.title,
+                                key: const Key('detail_hero_title'),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              if (showOriginalTitle) ...<Widget>[
+                                const SizedBox(height: 4),
+                                Text(
+                                  entry.originalTitle!.trim(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

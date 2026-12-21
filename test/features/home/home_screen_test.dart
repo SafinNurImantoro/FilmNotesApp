@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -111,6 +112,7 @@ void main() {
     Size viewportSize = const Size(400, 900),
     TextScaler? textScaler,
     PosterStorageService? posterStorageOverride,
+    MediaRepository? mediaRepositoryOverride,
   }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = viewportSize;
@@ -125,6 +127,8 @@ void main() {
           posterStorageServiceProvider.overrideWithValue(
             posterStorageOverride ?? posterStorage,
           ),
+          if (mediaRepositoryOverride != null)
+            mediaRepositoryProvider.overrideWithValue(mediaRepositoryOverride),
         ],
         child: MaterialApp(
           theme: AppTheme.dark(),
@@ -289,7 +293,12 @@ void main() {
       expect(decoration.boxShadow, isNotEmpty);
 
       // Clear active tag with × chip -> Mad Max & Arrival both return.
-      await tester.tap(find.byKey(const Key('home_tag_clear')));
+      final clearTagChip = find.byKey(const Key('home_tag_clear'));
+      final tagClearTooltip = tester.widget<Tooltip>(
+        find.ancestor(of: clearTagChip, matching: find.byType(Tooltip)).first,
+      );
+      expect(tagClearTooltip.message, isNotEmpty);
+      await tester.tap(clearTagChip);
       await waitForAsync(tester);
 
       expect(container.read(entryFilterProvider).tagId, isNull);
@@ -362,7 +371,11 @@ void main() {
     // Debounce has not elapsed yet; both entries remain visible.
     expect(find.text('Interstellar'), findsOneWidget);
     expect(find.text('Spirited Away'), findsOneWidget);
-    expect(find.byKey(const Key('home_search_clear')), findsOneWidget);
+    final clearSearchButton = tester.widget<IconButton>(
+      find.byKey(const Key('home_search_clear')),
+    );
+    expect(clearSearchButton.tooltip, isNotNull);
+    expect(clearSearchButton.tooltip, isNotEmpty);
 
     // Wait past 300ms debounce and let SQLite query finish.
     await tester.pump(const Duration(milliseconds: 250));
@@ -525,6 +538,20 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
       expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
 
+      // PosterCard draws its 1px border in foreground so opaque posters don't hide it.
+      final cardBorders = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(PosterCard).first,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((box) => box.position == DecorationPosition.foreground)
+          .toList();
+      expect(cardBorders, isNotEmpty);
+      final cardDecoration = cardBorders.first.decoration as BoxDecoration;
+      expect(cardDecoration.border, isA<Border>());
+
       // Rating shown for p1.
       expect(find.text('9.0'), findsOneWidget);
 
@@ -533,8 +560,11 @@ void main() {
       await tester.pump();
       expect(tappedEntry?.id, 'p1');
 
-      // Open card menu -> Edit.
+      // Open card menu -> Edit (verify enlarged >=40x40 touch target).
       final p1Menu = find.byKey(const ValueKey<String>('poster_menu_p1'));
+      final p1MenuSize = tester.getSize(p1Menu);
+      expect(p1MenuSize.width, greaterThanOrEqualTo(40));
+      expect(p1MenuSize.height, greaterThanOrEqualTo(40));
       await tester.tap(p1Menu);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
@@ -711,6 +741,7 @@ void main() {
         grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
     expect(delegate.crossAxisCount, 3);
     expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(TextField)).height, greaterThan(44));
     expect(find.text('2024'), findsOneWidget);
     expect(find.text('10.0'), findsOneWidget);
   });
@@ -764,6 +795,153 @@ void main() {
     expect(backdropFile.existsSync(), isFalse);
     expect(find.text('Blade Runner'), findsNothing);
   });
+
+  testWidgets(
+    'shows_loading_until_total_count_resolves_for_filtered_empty',
+    (tester) async {
+      final countCompleter = Completer<int>();
+      final delayedRepo = _DelayedCountMediaRepository(
+        dbHelper,
+        countCompleter: countCompleter,
+      );
+
+      await tester.runAsync(() async {
+        await delayedRepo.upsertEntry(
+          _makeEntry(id: 'fc-1', title: 'Heat', createdAt: 1000),
+        );
+      });
+
+      await pumpHomeScreen(tester, mediaRepositoryOverride: delayedRepo);
+      expect(find.byType(PosterCard), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'no_match_xyz');
+      await tester.pump(const Duration(milliseconds: 350));
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 15)),
+        );
+        await tester.pump();
+      }
+
+      // While totalEntryCountProvider is still loading, don't flash empty-library copy.
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Belum ada tontonan'), findsNothing);
+      expect(
+        find.text(
+          'Mulai catat film dan series yang kamu tonton, beri rating, dan simpan kesannya.',
+        ),
+        findsNothing,
+      );
+
+      countCompleter.complete(1);
+      await waitForAsync(tester);
+
+      expect(find.byIcon(Icons.search_off_rounded), findsOneWidget);
+      expect(find.text('Belum ada tontonan'), findsOneWidget);
+      expect(
+        find.text(
+          'Mulai catat film dan series yang kamu tonton, beri rating, dan simpan kesannya.',
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'home_screen_bumps_data_version_when_unmounted_mid_toggle_favorite',
+    (tester) async {
+      final toggleCompleter = Completer<void>();
+      final delayedRepo = _DelayedFavoriteMediaRepository(
+        dbHelper,
+        toggleCompleter: toggleCompleter,
+      );
+
+      await tester.runAsync(() async {
+        await delayedRepo.upsertEntry(
+          _makeEntry(id: 'hf-1', title: 'Memento', createdAt: 1000),
+        );
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseHelperProvider.overrideWithValue(dbHelper),
+          posterStorageServiceProvider.overrideWithValue(posterStorage),
+          mediaRepositoryProvider.overrideWithValue(delayedRepo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('id'),
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              ...AppLocalizations.localizationsDelegates,
+              FlutterQuillLocalizations.delegate,
+            ],
+            supportedLocales: const <Locale>[Locale('en'), Locale('id')],
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await waitForAsync(tester);
+
+      final initialVersion = container.read(dataVersionProvider);
+      await tester.tap(find.byKey(const ValueKey<String>('poster_menu_hf-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Favorit').last);
+      await tester.pump();
+
+      // Unmount HomeScreen while toggleFavorite is still in flight.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SizedBox.shrink(),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(HomeScreen), findsNothing);
+
+      toggleCompleter.complete();
+      await waitForAsync(tester);
+
+      expect(container.read(dataVersionProvider), initialVersion + 1);
+      expect(
+        (await tester.runAsync(() => delayedRepo.getById('hf-1')))?.isFavorite,
+        isTrue,
+      );
+    },
+  );
+}
+
+class _DelayedCountMediaRepository extends MediaRepository {
+  _DelayedCountMediaRepository(
+    super.databaseHelper, {
+    required this.countCompleter,
+  });
+
+  final Completer<int> countCompleter;
+
+  @override
+  Future<int> countEntries() => countCompleter.future;
+}
+
+class _DelayedFavoriteMediaRepository extends MediaRepository {
+  _DelayedFavoriteMediaRepository(
+    super.databaseHelper, {
+    required this.toggleCompleter,
+  });
+
+  final Completer<void> toggleCompleter;
+
+  @override
+  Future<void> toggleFavorite(String id, bool isFavorite) async {
+    await toggleCompleter.future;
+    return super.toggleFavorite(id, isFavorite);
+  }
 }
 
 class _FailingPosterStorageService extends PosterStorageService {

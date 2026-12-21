@@ -91,3 +91,11 @@ final onboardingCompleteProvider =
     });
 
 final dataVersionProvider = StateProvider<int>((ref) => 0);
+
+void bumpDataVersion(ProviderContainer container) {
+  try {
+    container.read(dataVersionProvider.notifier).state++;
+  } on StateError {
+    // ProviderScope may already be disposed in teardown.
+  }
+}

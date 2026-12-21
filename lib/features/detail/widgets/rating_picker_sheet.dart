@@ -132,6 +132,7 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
               children: <Widget>[
                 IconButton.outlined(
                   key: const Key('rating_decrement_button'),
+                  tooltip: '−0.5',
                   onPressed: _selectedRating <= _minRating
                       ? null
                       : () => _stepBy(-_step),
@@ -173,6 +174,7 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
                 ),
                 IconButton.outlined(
                   key: const Key('rating_increment_button'),
+                  tooltip: '+0.5',
                   onPressed: _selectedRating >= _maxRating
                       ? null
                       : () => _stepBy(_step),

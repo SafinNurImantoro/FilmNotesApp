@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_delete_entry.dart';
 import '../../data/db/models/media_entry.dart';
 import '../../data/db/models/tag.dart';
 import '../../l10n/app_localizations.dart';
@@ -127,10 +128,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _toggleFavorite(MediaEntry entry) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
     try {
-      await ref
-          .read(mediaRepositoryProvider)
-          .toggleFavorite(entry.id, !entry.isFavorite);
+      await mediaRepo.toggleFavorite(entry.id, !entry.isFavorite);
     } catch (error) {
       if (!mounted) {
         return;
@@ -138,70 +139,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _showNotice('$error');
       return;
     }
-    if (!mounted) {
-      return;
-    }
-    ref.read(dataVersionProvider.notifier).state++;
+    bumpDataVersion(container);
   }
 
   Future<void> _confirmAndDelete(MediaEntry entry) async {
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
+    final posterStorage = container.read(posterStorageServiceProvider);
+    final deleted = await confirmAndDeleteEntry(
       context: context,
-      builder: (dialogContext) {
-        final errorColor = Theme.of(dialogContext).colorScheme.error;
-        final onErrorColor = Theme.of(dialogContext).colorScheme.onError;
-        return AlertDialog(
-          title: Text(l10n.detailDeleteTitle),
-          content: Text(l10n.detailDeleteBody(entry.title)),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.actionCancel),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: errorColor,
-                foregroundColor: onErrorColor,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.actionDelete),
-            ),
-          ],
-        );
-      },
+      entry: entry,
+      mediaRepository: mediaRepo,
+      posterStorage: posterStorage,
+      onError: _showNotice,
     );
-    if (confirmed != true || !mounted) {
+    if (!deleted) {
       return;
     }
-
-    final mediaRepo = ref.read(mediaRepositoryProvider);
-    final posterStorage = ref.read(posterStorageServiceProvider);
-    try {
-      await mediaRepo.deleteEntry(entry.id);
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      _showNotice('$error');
-      return;
-    }
-
-    for (final filename in <String?>[entry.posterPath, entry.backdropPath]) {
-      if (filename == null || filename.isEmpty) {
-        continue;
-      }
-      try {
-        await posterStorage.deleteFile(filename);
-      } catch (error) {
-        debugPrint('Failed to delete local image "$filename": $error');
-      }
-    }
-
-    if (!mounted) {
-      return;
-    }
-    ref.read(dataVersionProvider.notifier).state++;
+    bumpDataVersion(container);
   }
 
   Future<void> _showStatusSheet(WatchStatus? currentStatus) async {
@@ -304,8 +259,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: SizedBox(
-                      height: 44,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
                       child: TextField(
                         controller: _searchController,
                         onChanged: _onSearchChanged,
@@ -329,6 +284,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           suffixIcon: _hasSearchText
                               ? IconButton(
                                   key: const Key('home_search_clear'),
+                                  tooltip: MaterialLocalizations.of(
+                                    context,
+                                  ).closeButtonTooltip,
                                   icon: const Icon(
                                     Icons.close_rounded,
                                     size: 18,
@@ -517,7 +475,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 context: context,
                 l10n: l10n,
                 entriesAsync: entriesAsync,
-                totalCount: totalCountAsync?.value,
+                totalCountAsync: totalCountAsync,
                 hasActiveFilters: hasActiveFilters,
               ),
             ),
@@ -531,7 +489,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required BuildContext context,
     required AppLocalizations l10n,
     required AsyncValue<List<MediaEntry>> entriesAsync,
-    required int? totalCount,
+    required AsyncValue<int>? totalCountAsync,
     required bool hasActiveFilters,
   }) {
     if (entriesAsync.isLoading && !entriesAsync.hasValue) {
@@ -555,6 +513,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final entries = entriesAsync.value ?? const <MediaEntry>[];
     if (entries.isEmpty) {
+      if (hasActiveFilters &&
+          totalCountAsync != null &&
+          totalCountAsync.isLoading &&
+          !totalCountAsync.hasValue) {
+        return const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        );
+      }
+      final totalCount = totalCountAsync?.value;
       final isFilteredEmpty = hasActiveFilters && (totalCount ?? 0) > 0;
       return _EmptyState(
         icon: isFilteredEmpty
@@ -881,22 +848,31 @@ class _TagResetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.elevatedSurface,
-      shape: const CircleBorder(
-        side: BorderSide(color: AppColors.primary),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const Key('home_tag_clear'),
-        onTap: onTap,
-        child: const SizedBox(
-          width: 30,
-          height: 30,
-          child: Icon(
-            Icons.close_rounded,
-            size: 16,
-            color: AppColors.textPrimary,
+    final tooltip = MaterialLocalizations.of(context).closeButtonTooltip;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          color: AppColors.elevatedSurface,
+          shape: const CircleBorder(
+            side: BorderSide(color: AppColors.primary),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('home_tag_clear'),
+            onTap: onTap,
+            child: const SizedBox(
+              width: 30,
+              height: 30,
+              child: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
         ),
       ),
