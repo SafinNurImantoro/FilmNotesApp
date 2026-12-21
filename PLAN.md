@@ -206,24 +206,24 @@ e:\Ngulik\FilmNotesApp\
   - `class TagRepository { Future<List<Tag>> getAllTags(); Future<Tag> getOrCreateTag(String name); Future<void> renameTag(int id, String newName); Future<void> deleteTag(int id); }`
   - `class MediaRepository { Future<MediaEntry> upsertEntry(MediaEntry entry, {List<int>? tagIds}); Future<MediaEntry?> getById(String id); Future<MediaEntry?> findByTmdb(int tmdbId, MediaType type); Future<List<MediaEntry>> queryEntries(EntryFilter filter); Future<void> deleteEntry(String id); Future<void> toggleFavorite(String id, bool isFavorite); Future<void> updateRating(String id, double? rating); Future<void> updateStatus(String id, WatchStatus status, {String? watchedDate}); Future<void> updateNotes(String id, {required String? deltaJson, required String? plainText, required int updatedAtMs}); Future<int> countEntries(); Future<Set<String>> getReferencedImageFilenames(); }`
 
-- [ ] **Step 1: Write failing tests in `test/data/database_and_repositories_test.dart`** (using `sqflite_common_ffi` in temp dir)
+- [x] **Step 1: Write failing tests in `test/data/database_and_repositories_test.dart`** (using `sqflite_common_ffi` in temp dir)
   - `seeds_13_default_tags_once_and_does_not_reseed_deleted_default`: open DB, assert 13 tags (`Action`..`K-Pop`), delete `K-Pop`, close & reopen DB, assert `K-Pop` stays deleted (**Review Focus #5**).
   - `enforces_case_insensitive_unique_tag_and_cascade_delete`: `getOrCreateTag('action')` returns existing `Action`; deleting an entry removes its `entry_tags` rows via `PRAGMA foreign_keys = ON`.
   - `enforces_unique_tmdb_id_per_media_type_only`: allows same `tmdbId` for `movie` and `series`, rejects duplicate `(tmdbId, movie)`; allows multiple manual entries with `tmdbId == null`.
   - `query_filters_combine_mediaType_favorite_status_tag_sort_and_notes_search`: verifies `query` matches both `title` and `notes_plain_text` (**Review Focus #5**), `favoriteOnly` combines with `mediaType`, and all 4 `SortOrder` values sort properly.
   - `createSnapshotTo_produces_integrity_ok_sqlite_file`: writes snapshot via `VACUUM INTO`, opens snapshot and asserts `PRAGMA integrity_check == 'ok'` and entry count matches.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/data/database_and_repositories_test.dart`
   - Expected: FAIL (files not defined).
-- [ ] **Step 3: Implement models, `DatabaseHelper`, `TagRepository`, and `MediaRepository`**
+- [x] **Step 3: Implement models, `DatabaseHelper`, `TagRepository`, and `MediaRepository`**
   - Implement exact schema & 5 indexes from Spec Section 5 (incl. partial unique index `idx_entries_tmdb_unique`).
   - Run `PRAGMA foreign_keys = ON;` in `onConfigure`.
   - Seed the 13 default tags strictly inside `onCreate`.
   - Auto-populate `watchedDate` (`YYYY-MM-DD` today) in `upsertEntry`/`updateStatus` only when transitioning to `WatchStatus.watched` and `watchedDate == null` (never overwrite an explicit user-supplied or cleared date on edit).
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/data/database_and_repositories_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/data/db/ test/data/database_and_repositories_test.dart`
   - `git commit -m "feat: add SQLite schema, models, and media/tag repositories"`
 
@@ -241,21 +241,21 @@ e:\Ngulik\FilmNotesApp\
   - `class PosterProcessingException implements Exception { final String message; }`
   - `class PosterStorageService { PosterStorageService({required String postersDirPath}); String get postersDirPath; Future<String> savePosterBytes(String entryId, Uint8List bytes); Future<String> saveBackdropBytes(String entryId, Uint8List bytes); File? resolveFile(String? relativeFilename); Future<void> deleteFile(String? relativeFilename); Future<int> pruneOrphans(Set<String> activeFilenames); }`
 
-- [ ] **Step 1: Write failing tests in `test/data/poster_storage_service_test.dart`**
+- [x] **Step 1: Write failing tests in `test/data/poster_storage_service_test.dart`**
   - `savePosterBytes_resizes_to_max_600_and_returns_relative_filename`: input 1200×1800 PNG → returns `<entryId>_poster.jpg`, saved JPEG has width `<= 600` and no directory separators.
   - `saveBackdropBytes_resizes_to_max_1000_and_returns_relative_filename`: input 1920×1080 PNG → returns `<entryId>_backdrop.jpg`, saved JPEG has width `<= 1000`.
   - `savePosterBytes_throws_typed_exception_on_invalid_bytes`: random garbage bytes throw `PosterProcessingException`.
   - `pruneOrphans_deletes_only_unreferenced_files`: keeps active filenames, deletes orphan files, returns deleted count.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/data/poster_storage_service_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `PosterStorageService`**
+- [x] **Step 3: Implement `PosterStorageService`**
   - Decode bytes with `image` package, resize only when width exceeds max (`600` / `1000`), encode JPEG quality `80`, write atomically via temp file rename, return basename only.
   - Resolve null/empty filenames safely to `null` and guard against path traversal (`path.basename`).
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/data/poster_storage_service_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/data/storage/poster_storage_service.dart test/data/poster_storage_service_test.dart`
   - `git commit -m "feat: add local poster compression and orphan cleanup service"`
 
