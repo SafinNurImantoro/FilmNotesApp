@@ -153,33 +153,33 @@ e:\Ngulik\FilmNotesApp\
   - Generated `AppLocalizations` supporting `Locale('en')` and `Locale('id')` with key `tmdbAttribution` returning verbatim `"This product uses the TMDB API but is not endorsed or certified by TMDB."`
   - Android release signing configured via gitignored `android/key.properties` + `android/app/upload-keystore.jks`.
 
-- [ ] **Step 1: Verify/install Flutter SDK and scaffold Android project**
+- [x] **Step 1: Verify/install Flutter SDK and scaffold Android project**
   - Ensure `flutter` and `dart` are installed and on `PATH`; run `flutter doctor` (confirm Android SDK + JDK 17 recognized).
   - Run `flutter create --org com.safin --project-name scenema --platforms android .` in `e:\Ngulik\FilmNotesApp` (without overwriting `docs/`, `PLAN.md`, or `.git/`).
   - Set `applicationId = "com.safin.scenema"` and `minSdk = 23` in `android/app/build.gradle(.kts)`.
-- [ ] **Step 2: Configure local signing, secrets, `.gitignore`, and key setup guide**
+- [x] **Step 2: Configure local signing, secrets, `.gitignore`, and key setup guide**
   - Generate local release keystore via JDK 17 `keytool` at `android/app/upload-keystore.jks`, create `android/key.properties`, wire signing config in Gradle (falling back cleanly to debug signing if `key.properties` is absent).
   - Extract both debug and release **SHA-1** fingerprints and record them in `docs/setup-keys-guide.md` (without passwords/secrets) with concise step-by-step instructions for TMDB API key + Google Cloud Console Drive API + *Test Users*.
   - Create `secrets.example.json` (`{ "TMDB_API_KEY": "" }`), ensure `.gitignore` excludes `secrets.json`, `android/key.properties`, `*.jks`, `*.keystore`.
-- [ ] **Step 3: Add dependencies, bundled `Plus Jakarta Sans` font, and `l10n.yaml`**
+- [x] **Step 3: Add dependencies, bundled `Plus Jakarta Sans` font, and `l10n.yaml`**
   - Add dependencies from Tech Stack to `pubspec.yaml` (compatible versions with installed Flutter SDK; zero `build_runner`).
   - Place `Plus Jakarta Sans` Regular/Medium/SemiBold/Bold `.ttf` files under `assets/fonts/` and register in `pubspec.yaml`.
   - Add `l10n.yaml` pointing to `lib/l10n`, template `app_en.arb`, output class `AppLocalizations`.
-- [ ] **Step 4: Write failing test `test/core/theme_and_l10n_test.dart`**
+- [x] **Step 4: Write failing test `test/core/theme_and_l10n_test.dart`**
   - Assert `AppTheme.dark().scaffoldBackgroundColor == const Color(0xFF0D0B14)` and `colorScheme.primary == const Color(0xFF6C5CE7)`.
   - Assert `AppLocalizations` resolves `en` and `id` strings (`navHome`, `navStats`, `navSettings`, `tmdbAttribution`).
   - Assert `tmdbAttribution` equals `"This product uses the TMDB API but is not endorsed or certified by TMDB."` in both `en` and `id`.
-- [ ] **Step 5: Run test to verify it fails**
+- [x] **Step 5: Run test to verify it fails**
   - Run: `flutter test test/core/theme_and_l10n_test.dart`
   - Expected: FAIL (`app_theme.dart` / `AppLocalizations` missing).
-- [ ] **Step 6: Implement `AppConfig`, `AppTheme`, `app_en.arb`, `app_id.arb`, and minimal `lib/main.dart`**
+- [x] **Step 6: Implement `AppConfig`, `AppTheme`, `app_en.arb`, `app_id.arb`, and minimal `lib/main.dart`**
   - Implement exact hex tokens from Spec Section 8 (`#0D0B14`, `#161322`, `#1E1A2E`, `#2C2640`, `#6C5CE7`, `#F5C518`, `#F4F3F8`, `#9E99B5`) with `fontFamily: 'PlusJakartaSans'`.
   - Populate initial `app_en.arb` and `app_id.arb` keys for Welcome, Bottom Nav, Home, Detail, My Notes, Entry Form, Stats, Settings, Backup, and About.
   - Run `flutter gen-l10n`.
-- [ ] **Step 7: Run tests and analyzer**
+- [x] **Step 7: Run tests and analyzer**
   - Run: `flutter test test/core/theme_and_l10n_test.dart && flutter analyze`
   - Expected: PASS, zero errors.
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
   - `git add .gitignore pubspec.yaml pubspec.lock l10n.yaml secrets.example.json docs/setup-keys-guide.md assets/ lib/ android/ test/core/theme_and_l10n_test.dart`
   - `git commit -m "chore: scaffold Scenema Android app with theme, signing, and id/en l10n"`
 
