@@ -1,0 +1,165 @@
+{
+  "@@locale": "id",
+  "appName": "Scenema",
+  "appTagline": "Your Personal Cinema Journal — Watch. Write. Remember.",
+  "welcomeTitle": "SCENEMA.",
+  "welcomeStartWithoutAccount": "Mulai Sekarang (Tanpa Akun)",
+  "welcomeConnectDrive": "Hubungkan Google Drive",
+  "welcomeRestoreFoundTitle": "Backup Ditemukan",
+  "welcomeRestoreFoundBody": "Backup Google Drive dengan {count} entri ditemukan. Pulihkan sekarang?",
+  "@welcomeRestoreFoundBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "navHome": "Home",
+  "navStats": "Stats",
+  "navSettings": "Settings",
+  "searchHint": "Cari judul atau catatan...",
+  "filterAll": "Semua",
+  "filterMovie": "Film",
+  "filterSeries": "Series",
+  "filterFavorites": "Favorit",
+  "statusAll": "Semua Status",
+  "statusWatched": "Selesai",
+  "statusWatching": "Lagi Nonton",
+  "statusWantToWatch": "Mau Ditonton",
+  "sortLabel": "Urutkan",
+  "sortNewest": "Terbaru",
+  "sortHighestRated": "Rating Tertinggi",
+  "sortTitleAsc": "Judul A–Z",
+  "sortYear": "Tahun Rilis",
+  "homeAddEntry": "Tambah Tontonan",
+  "homeEmptyTitle": "Belum ada tontonan",
+  "homeEmptySubtitle": "Mulai catat film dan series yang kamu tonton, beri rating, dan simpan kesannya.",
+  "actionEdit": "Edit",
+  "actionFavorite": "Favorit",
+  "actionUnfavorite": "Hapus Favorit",
+  "actionDelete": "Hapus",
+  "actionCancel": "Batal",
+  "actionSave": "Simpan",
+  "actionConfirm": "Konfirmasi",
+  "detailMinutes": "{minutes} mnt",
+  "@detailMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "detailReadMore": "Selengkapnya",
+  "detailShowLess": "Ringkas",
+  "detailNotRated": "Belum dirating",
+  "detailDeleteTitle": "Hapus Tontonan?",
+  "detailDeleteBody": "Ini akan menghapus \"{title}\" beserta catatannya dari perangkat.",
+  "@detailDeleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTitle": "My Notes",
+  "notesLastEdited": "Terakhir diubah: {time}",
+  "@notesLastEdited": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSaveButton": "Simpan Catatan",
+  "notesSaving": "Menyimpan...",
+  "notesSaved": "Tersimpan",
+  "notesUnsaved": "Perubahan belum disimpan",
+  "notesHint": "Tulis kesan, adegan favorit, atau kutipan...",
+  "entryNewTitle": "Tambah Tontonan",
+  "entryEditTitle": "Edit Tontonan",
+  "entrySearchTmdbHint": "Cari film atau series di TMDB...",
+  "entryAddManual": "Tambah Manual",
+  "entryAlreadyInCollection": "Sudah ada di koleksi",
+  "entryFieldTitle": "Judul",
+  "entryFieldTitleRequired": "Judul wajib diisi",
+  "entryFieldType": "Tipe",
+  "entryFieldStatus": "Status",
+  "entryFieldRating": "Rating Pribadi",
+  "entryFieldWatchedDate": "Tanggal Nonton",
+  "entryFieldReleaseYear": "Tahun Rilis",
+  "entryFieldRuntime": "Durasi (menit)",
+  "entryFieldTags": "Genre / Tag",
+  "entryFieldSynopsis": "Sinopsis",
+  "entryAddTag": "Tambah Tag",
+  "entryPickPoster": "Pilih Poster",
+  "entryRemovePoster": "Hapus Poster",
+  "entryTmdbNotConfigured": "API key TMDB belum diatur. Kamu tetap bisa menambah tontonan secara manual.",
+  "statsTotalWatched": "Total Ditonton",
+  "statsAverageRating": "Rata-rata Rating",
+  "statsTotalFavorites": "Total Favorit",
+  "statsTotalWithNotes": "Entri Bercatatan",
+  "statsStatusDistribution": "Distribusi Status",
+  "statsTopGenres": "Top 5 Genre / Tag",
+  "statsTopGenresAllFallback": "Dihitung dari seluruh koleksi (belum ada entri selesai)",
+  "statsMonthlyActivity": "Aktivitas Bulanan",
+  "statsNoData": "Data belum cukup",
+  "settingsDriveBackup": "Google Drive Backup",
+  "settingsDriveConnected": "Terhubung",
+  "settingsDriveDisconnected": "Belum terhubung",
+  "settingsDriveReconnectNeeded": "Sesi kedaluwarsa — hubungkan ulang untuk lanjut backup",
+  "settingsDriveAutoBackup": "Auto-Backup",
+  "settingsDriveWifiOnly": "Hanya Wi-Fi",
+  "settingsDriveBackupNow": "Backup Sekarang",
+  "settingsDriveRestore": "Restore dari Google Drive",
+  "settingsDriveConnect": "Hubungkan Akun",
+  "settingsDriveDisconnect": "Putuskan Akun",
+  "settingsDriveLastBackup": "Backup terakhir: {time} ({count} entri)",
+  "@settingsDriveLastBackup": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDrivePrevAvailable": "Backup pengaman sebelumnya tersedia",
+  "settingsLocalBackup": "Backup Lokal (Offline)",
+  "settingsExportZip": "Export Backup (.zip)",
+  "settingsImportZip": "Import Backup (.zip)",
+  "settingsManageTags": "Kelola Tag",
+  "settingsLanguage": "Bahasa",
+  "settingsLanguageSystem": "Ikuti Perangkat",
+  "settingsLanguageId": "Bahasa Indonesia",
+  "settingsLanguageEn": "English",
+  "backupConflictTitle": "Konflik Backup Ditemukan",
+  "backupConflictBody": "Data lokal dan backup Google Drive sama-sama tersedia. Pilih versi yang ingin dipertahankan.",
+  "backupConflictRestoreDrive": "Pulihkan dari Drive",
+  "backupConflictKeepLocal": "Simpan Data Lokal ke Drive",
+  "backupRestoreConfirmTitle": "Pulihkan Backup?",
+  "backupRestoreConfirmBody": "Data lokal akan diganti dengan backup tanggal {date} ({count} entri).",
+  "@backupRestoreConfirmBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoreSuccess": "Backup berhasil dipulihkan",
+  "backupRestoreFailed": "Gagal memulihkan backup. Data sebelumnya tetap aman.",
+  "backupPending": "Menunggu backup",
+  "aboutTitle": "About",
+  "aboutVersion": "Versi {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "tmdbAttribution": "This product uses the TMDB API but is not endorsed or certified by TMDB."
+}

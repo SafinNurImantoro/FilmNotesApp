@@ -1,0 +1,165 @@
+{
+  "@@locale": "en",
+  "appName": "Scenema",
+  "appTagline": "Your Personal Cinema Journal — Watch. Write. Remember.",
+  "welcomeTitle": "SCENEMA.",
+  "welcomeStartWithoutAccount": "Get Started (No Account)",
+  "welcomeConnectDrive": "Connect Google Drive",
+  "welcomeRestoreFoundTitle": "Backup Found",
+  "welcomeRestoreFoundBody": "We found a Google Drive backup with {count} entries. Restore it now?",
+  "@welcomeRestoreFoundBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "navHome": "Home",
+  "navStats": "Stats",
+  "navSettings": "Settings",
+  "searchHint": "Search titles or notes...",
+  "filterAll": "All",
+  "filterMovie": "Movies",
+  "filterSeries": "Series",
+  "filterFavorites": "Favorites",
+  "statusAll": "All Status",
+  "statusWatched": "Watched",
+  "statusWatching": "Watching",
+  "statusWantToWatch": "Want to Watch",
+  "sortLabel": "Sort",
+  "sortNewest": "Newest",
+  "sortHighestRated": "Highest Rated",
+  "sortTitleAsc": "Title A–Z",
+  "sortYear": "Release Year",
+  "homeAddEntry": "Add Entry",
+  "homeEmptyTitle": "No entries yet",
+  "homeEmptySubtitle": "Start logging the movies and series you watch, rate, and remember.",
+  "actionEdit": "Edit",
+  "actionFavorite": "Favorite",
+  "actionUnfavorite": "Remove Favorite",
+  "actionDelete": "Delete",
+  "actionCancel": "Cancel",
+  "actionSave": "Save",
+  "actionConfirm": "Confirm",
+  "detailMinutes": "{minutes} min",
+  "@detailMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "detailReadMore": "Read more",
+  "detailShowLess": "Show less",
+  "detailNotRated": "Not rated",
+  "detailDeleteTitle": "Delete Entry?",
+  "detailDeleteBody": "This will remove \"{title}\" and its notes from your device.",
+  "@detailDeleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTitle": "My Notes",
+  "notesLastEdited": "Last edited: {time}",
+  "@notesLastEdited": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSaveButton": "Save Notes",
+  "notesSaving": "Saving...",
+  "notesSaved": "Saved",
+  "notesUnsaved": "Unsaved changes",
+  "notesHint": "Write your thoughts, favorite scenes, or quotes...",
+  "entryNewTitle": "Add Entry",
+  "entryEditTitle": "Edit Entry",
+  "entrySearchTmdbHint": "Search movie or series on TMDB...",
+  "entryAddManual": "Add Manually",
+  "entryAlreadyInCollection": "Already in collection",
+  "entryFieldTitle": "Title",
+  "entryFieldTitleRequired": "Title is required",
+  "entryFieldType": "Type",
+  "entryFieldStatus": "Status",
+  "entryFieldRating": "Personal Rating",
+  "entryFieldWatchedDate": "Watched Date",
+  "entryFieldReleaseYear": "Release Year",
+  "entryFieldRuntime": "Runtime (minutes)",
+  "entryFieldTags": "Genres / Tags",
+  "entryFieldSynopsis": "Synopsis",
+  "entryAddTag": "Add Tag",
+  "entryPickPoster": "Choose Poster",
+  "entryRemovePoster": "Remove Poster",
+  "entryTmdbNotConfigured": "TMDB API key is not configured. You can still add entries manually.",
+  "statsTotalWatched": "Total Watched",
+  "statsAverageRating": "Average Rating",
+  "statsTotalFavorites": "Favorites",
+  "statsTotalWithNotes": "With Notes",
+  "statsStatusDistribution": "Status Distribution",
+  "statsTopGenres": "Top 5 Genres / Tags",
+  "statsTopGenresAllFallback": "Based on all entries (no watched entries yet)",
+  "statsMonthlyActivity": "Monthly Activity",
+  "statsNoData": "Not enough data yet",
+  "settingsDriveBackup": "Google Drive Backup",
+  "settingsDriveConnected": "Connected",
+  "settingsDriveDisconnected": "Not connected",
+  "settingsDriveReconnectNeeded": "Session expired — reconnect to continue backup",
+  "settingsDriveAutoBackup": "Auto-Backup",
+  "settingsDriveWifiOnly": "Wi-Fi Only",
+  "settingsDriveBackupNow": "Backup Now",
+  "settingsDriveRestore": "Restore from Google Drive",
+  "settingsDriveConnect": "Connect Account",
+  "settingsDriveDisconnect": "Disconnect",
+  "settingsDriveLastBackup": "Last backup: {time} ({count} entries)",
+  "@settingsDriveLastBackup": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDrivePrevAvailable": "Previous safety backup available",
+  "settingsLocalBackup": "Local Backup (Offline)",
+  "settingsExportZip": "Export Backup (.zip)",
+  "settingsImportZip": "Import Backup (.zip)",
+  "settingsManageTags": "Manage Tags",
+  "settingsLanguage": "Language",
+  "settingsLanguageSystem": "Follow Device",
+  "settingsLanguageId": "Bahasa Indonesia",
+  "settingsLanguageEn": "English",
+  "backupConflictTitle": "Backup Conflict Detected",
+  "backupConflictBody": "Both your device and Google Drive already have data. Choose which version to keep.",
+  "backupConflictRestoreDrive": "Restore from Drive",
+  "backupConflictKeepLocal": "Backup Local Data to Drive",
+  "backupRestoreConfirmTitle": "Restore Backup?",
+  "backupRestoreConfirmBody": "This will replace local data with backup from {date} ({count} entries).",
+  "@backupRestoreConfirmBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoreSuccess": "Backup restored successfully",
+  "backupRestoreFailed": "Failed to restore backup. Previous data has been preserved.",
+  "backupPending": "Pending backup",
+  "aboutTitle": "About",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "tmdbAttribution": "This product uses the TMDB API but is not endorsed or certified by TMDB."
+}

@@ -1,0 +1,355 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Indonesian (`id`).
+class AppLocalizationsId extends AppLocalizations {
+  AppLocalizationsId([String locale = 'id']) : super(locale);
+
+  @override
+  String get appName => 'Scenema';
+
+  @override
+  String get appTagline =>
+      'Your Personal Cinema Journal — Watch. Write. Remember.';
+
+  @override
+  String get welcomeTitle => 'SCENEMA.';
+
+  @override
+  String get welcomeStartWithoutAccount => 'Mulai Sekarang (Tanpa Akun)';
+
+  @override
+  String get welcomeConnectDrive => 'Hubungkan Google Drive';
+
+  @override
+  String get welcomeRestoreFoundTitle => 'Backup Ditemukan';
+
+  @override
+  String welcomeRestoreFoundBody(int count) {
+    return 'Backup Google Drive dengan $count entri ditemukan. Pulihkan sekarang?';
+  }
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navStats => 'Stats';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get searchHint => 'Cari judul atau catatan...';
+
+  @override
+  String get filterAll => 'Semua';
+
+  @override
+  String get filterMovie => 'Film';
+
+  @override
+  String get filterSeries => 'Series';
+
+  @override
+  String get filterFavorites => 'Favorit';
+
+  @override
+  String get statusAll => 'Semua Status';
+
+  @override
+  String get statusWatched => 'Selesai';
+
+  @override
+  String get statusWatching => 'Lagi Nonton';
+
+  @override
+  String get statusWantToWatch => 'Mau Ditonton';
+
+  @override
+  String get sortLabel => 'Urutkan';
+
+  @override
+  String get sortNewest => 'Terbaru';
+
+  @override
+  String get sortHighestRated => 'Rating Tertinggi';
+
+  @override
+  String get sortTitleAsc => 'Judul A–Z';
+
+  @override
+  String get sortYear => 'Tahun Rilis';
+
+  @override
+  String get homeAddEntry => 'Tambah Tontonan';
+
+  @override
+  String get homeEmptyTitle => 'Belum ada tontonan';
+
+  @override
+  String get homeEmptySubtitle =>
+      'Mulai catat film dan series yang kamu tonton, beri rating, dan simpan kesannya.';
+
+  @override
+  String get actionEdit => 'Edit';
+
+  @override
+  String get actionFavorite => 'Favorit';
+
+  @override
+  String get actionUnfavorite => 'Hapus Favorit';
+
+  @override
+  String get actionDelete => 'Hapus';
+
+  @override
+  String get actionCancel => 'Batal';
+
+  @override
+  String get actionSave => 'Simpan';
+
+  @override
+  String get actionConfirm => 'Konfirmasi';
+
+  @override
+  String detailMinutes(int minutes) {
+    return '$minutes mnt';
+  }
+
+  @override
+  String get detailReadMore => 'Selengkapnya';
+
+  @override
+  String get detailShowLess => 'Ringkas';
+
+  @override
+  String get detailNotRated => 'Belum dirating';
+
+  @override
+  String get detailDeleteTitle => 'Hapus Tontonan?';
+
+  @override
+  String detailDeleteBody(String title) {
+    return 'Ini akan menghapus \"$title\" beserta catatannya dari perangkat.';
+  }
+
+  @override
+  String get notesTitle => 'My Notes';
+
+  @override
+  String notesLastEdited(String time) {
+    return 'Terakhir diubah: $time';
+  }
+
+  @override
+  String get notesSaveButton => 'Simpan Catatan';
+
+  @override
+  String get notesSaving => 'Menyimpan...';
+
+  @override
+  String get notesSaved => 'Tersimpan';
+
+  @override
+  String get notesUnsaved => 'Perubahan belum disimpan';
+
+  @override
+  String get notesHint => 'Tulis kesan, adegan favorit, atau kutipan...';
+
+  @override
+  String get entryNewTitle => 'Tambah Tontonan';
+
+  @override
+  String get entryEditTitle => 'Edit Tontonan';
+
+  @override
+  String get entrySearchTmdbHint => 'Cari film atau series di TMDB...';
+
+  @override
+  String get entryAddManual => 'Tambah Manual';
+
+  @override
+  String get entryAlreadyInCollection => 'Sudah ada di koleksi';
+
+  @override
+  String get entryFieldTitle => 'Judul';
+
+  @override
+  String get entryFieldTitleRequired => 'Judul wajib diisi';
+
+  @override
+  String get entryFieldType => 'Tipe';
+
+  @override
+  String get entryFieldStatus => 'Status';
+
+  @override
+  String get entryFieldRating => 'Rating Pribadi';
+
+  @override
+  String get entryFieldWatchedDate => 'Tanggal Nonton';
+
+  @override
+  String get entryFieldReleaseYear => 'Tahun Rilis';
+
+  @override
+  String get entryFieldRuntime => 'Durasi (menit)';
+
+  @override
+  String get entryFieldTags => 'Genre / Tag';
+
+  @override
+  String get entryFieldSynopsis => 'Sinopsis';
+
+  @override
+  String get entryAddTag => 'Tambah Tag';
+
+  @override
+  String get entryPickPoster => 'Pilih Poster';
+
+  @override
+  String get entryRemovePoster => 'Hapus Poster';
+
+  @override
+  String get entryTmdbNotConfigured =>
+      'API key TMDB belum diatur. Kamu tetap bisa menambah tontonan secara manual.';
+
+  @override
+  String get statsTotalWatched => 'Total Ditonton';
+
+  @override
+  String get statsAverageRating => 'Rata-rata Rating';
+
+  @override
+  String get statsTotalFavorites => 'Total Favorit';
+
+  @override
+  String get statsTotalWithNotes => 'Entri Bercatatan';
+
+  @override
+  String get statsStatusDistribution => 'Distribusi Status';
+
+  @override
+  String get statsTopGenres => 'Top 5 Genre / Tag';
+
+  @override
+  String get statsTopGenresAllFallback =>
+      'Dihitung dari seluruh koleksi (belum ada entri selesai)';
+
+  @override
+  String get statsMonthlyActivity => 'Aktivitas Bulanan';
+
+  @override
+  String get statsNoData => 'Data belum cukup';
+
+  @override
+  String get settingsDriveBackup => 'Google Drive Backup';
+
+  @override
+  String get settingsDriveConnected => 'Terhubung';
+
+  @override
+  String get settingsDriveDisconnected => 'Belum terhubung';
+
+  @override
+  String get settingsDriveReconnectNeeded =>
+      'Sesi kedaluwarsa — hubungkan ulang untuk lanjut backup';
+
+  @override
+  String get settingsDriveAutoBackup => 'Auto-Backup';
+
+  @override
+  String get settingsDriveWifiOnly => 'Hanya Wi-Fi';
+
+  @override
+  String get settingsDriveBackupNow => 'Backup Sekarang';
+
+  @override
+  String get settingsDriveRestore => 'Restore dari Google Drive';
+
+  @override
+  String get settingsDriveConnect => 'Hubungkan Akun';
+
+  @override
+  String get settingsDriveDisconnect => 'Putuskan Akun';
+
+  @override
+  String settingsDriveLastBackup(String time, int count) {
+    return 'Backup terakhir: $time ($count entri)';
+  }
+
+  @override
+  String get settingsDrivePrevAvailable =>
+      'Backup pengaman sebelumnya tersedia';
+
+  @override
+  String get settingsLocalBackup => 'Backup Lokal (Offline)';
+
+  @override
+  String get settingsExportZip => 'Export Backup (.zip)';
+
+  @override
+  String get settingsImportZip => 'Import Backup (.zip)';
+
+  @override
+  String get settingsManageTags => 'Kelola Tag';
+
+  @override
+  String get settingsLanguage => 'Bahasa';
+
+  @override
+  String get settingsLanguageSystem => 'Ikuti Perangkat';
+
+  @override
+  String get settingsLanguageId => 'Bahasa Indonesia';
+
+  @override
+  String get settingsLanguageEn => 'English';
+
+  @override
+  String get backupConflictTitle => 'Konflik Backup Ditemukan';
+
+  @override
+  String get backupConflictBody =>
+      'Data lokal dan backup Google Drive sama-sama tersedia. Pilih versi yang ingin dipertahankan.';
+
+  @override
+  String get backupConflictRestoreDrive => 'Pulihkan dari Drive';
+
+  @override
+  String get backupConflictKeepLocal => 'Simpan Data Lokal ke Drive';
+
+  @override
+  String get backupRestoreConfirmTitle => 'Pulihkan Backup?';
+
+  @override
+  String backupRestoreConfirmBody(String date, int count) {
+    return 'Data lokal akan diganti dengan backup tanggal $date ($count entri).';
+  }
+
+  @override
+  String get backupRestoreSuccess => 'Backup berhasil dipulihkan';
+
+  @override
+  String get backupRestoreFailed =>
+      'Gagal memulihkan backup. Data sebelumnya tetap aman.';
+
+  @override
+  String get backupPending => 'Menunggu backup';
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String aboutVersion(String version) {
+    return 'Versi $version';
+  }
+
+  @override
+  String get tmdbAttribution =>
+      'This product uses the TMDB API but is not endorsed or certified by TMDB.';
+}
