@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/db/models/media_entry.dart';
 import '../../data/db/models/tag.dart';
 import '../../l10n/app_localizations.dart';
+import '../detail/detail_screen.dart';
 import 'home_providers.dart';
 import 'widgets/poster_card.dart';
 
@@ -109,7 +110,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       widget.onEntryTap!(entry);
       return;
     }
-    _showNotice(entry.title);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DetailScreen(
+          entryId: entry.id,
+          onEditEntry: widget.onEditEntry,
+        ),
+      ),
+    );
   }
 
   void _showNotice(String message) {
