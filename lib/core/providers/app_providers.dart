@@ -1,0 +1,93 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../data/db/database_helper.dart';
+import '../../data/db/repositories/media_repository.dart';
+import '../../data/db/repositories/tag_repository.dart';
+import '../../data/storage/poster_storage_service.dart';
+
+final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
+  throw UnimplementedError('sharedPreferencesProvider must be overridden.');
+});
+
+final databaseHelperProvider = Provider<DatabaseHelper>((ref) {
+  throw UnimplementedError('databaseHelperProvider must be overridden.');
+});
+
+final posterStorageServiceProvider = Provider<PosterStorageService>((ref) {
+  throw UnimplementedError('posterStorageServiceProvider must be overridden.');
+});
+
+final mediaRepositoryProvider = Provider<MediaRepository>((ref) {
+  return MediaRepository(ref.watch(databaseHelperProvider));
+});
+
+final tagRepositoryProvider = Provider<TagRepository>((ref) {
+  return TagRepository(ref.watch(databaseHelperProvider));
+});
+
+class LocaleOverrideNotifier extends StateNotifier<Locale?> {
+  LocaleOverrideNotifier(this._prefs) : super(_readInitialLocale(_prefs));
+
+  static const String _prefsKey = 'locale_override';
+
+  final SharedPreferences _prefs;
+
+  static Locale? _readInitialLocale(SharedPreferences prefs) {
+    final code = prefs.getString(_prefsKey);
+    return switch (code) {
+      'id' => const Locale('id'),
+      'en' => const Locale('en'),
+      _ => null,
+    };
+  }
+
+  Future<void> setLocale(Locale? locale) {
+    return setLocaleCode(locale?.languageCode);
+  }
+
+  Future<void> setLocaleCode(String? code) async {
+    if (code == null) {
+      state = null;
+      await _prefs.remove(_prefsKey);
+      return;
+    }
+    if (code != 'id' && code != 'en') {
+      throw ArgumentError.value(
+        code,
+        'code',
+        'Supported locale codes are "id", "en", or null.',
+      );
+    }
+    state = Locale(code);
+    await _prefs.setString(_prefsKey, code);
+  }
+}
+
+final localeOverrideProvider =
+    StateNotifierProvider<LocaleOverrideNotifier, Locale?>((ref) {
+      return LocaleOverrideNotifier(ref.watch(sharedPreferencesProvider));
+    });
+
+class OnboardingNotifier extends StateNotifier<bool> {
+  OnboardingNotifier(this._prefs)
+    : super(_prefs.getBool(_prefsKey) ?? false);
+
+  static const String _prefsKey = 'onboarding_complete';
+
+  final SharedPreferences _prefs;
+
+  Future<void> completeOnboarding() async {
+    state = true;
+    await _prefs.setBool(_prefsKey, true);
+  }
+}
+
+final onboardingCompleteProvider =
+    StateNotifierProvider<OnboardingNotifier, bool>((ref) {
+      return OnboardingNotifier(ref.watch(sharedPreferencesProvider));
+    });
+
+final dataVersionProvider = StateProvider<int>((ref) => 0);
