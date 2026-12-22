@@ -170,9 +170,17 @@
     }
   },
   "settingsDrivePrevAvailable": "Previous safety backup available",
+  "settingsDriveReconnect": "Reconnect",
+  "settingsDriveBackupSuccess": "Backup uploaded to Google Drive",
+  "settingsDriveBackupFailed": "Backup failed. Marked as pending.",
+  "settingsDriveNoBackupFound": "No backup found in Google Drive.",
+  "settingsDriveConnectFailed": "Could not connect to Google Drive.",
+  "settingsDriveDeferredNote": "Auto-backup paused after local import. Tap Backup Now to resume.",
   "settingsLocalBackup": "Local Backup (Offline)",
   "settingsExportZip": "Export Backup (.zip)",
   "settingsImportZip": "Import Backup (.zip)",
+  "settingsExportFailed": "Failed to export backup.",
+  "settingsImportInvalid": "Invalid or incompatible backup archive.",
   "settingsManageTags": "Manage Tags",
   "settingsLanguage": "Language",
   "settingsLanguageSystem": "Follow Device",
@@ -180,8 +188,31 @@
   "settingsLanguageEn": "English",
   "backupConflictTitle": "Backup Conflict Detected",
   "backupConflictBody": "Both your device and Google Drive already have data. Choose which version to keep.",
+  "backupConflictLocalCount": "On this device: {count} entries",
+  "@backupConflictLocalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupConflictRemoteCount": "In Google Drive: {count} entries ({date})",
+  "@backupConflictRemoteCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "backupConflictRestoreDrive": "Restore from Drive",
   "backupConflictKeepLocal": "Backup Local Data to Drive",
+  "backupPostImportTitle": "Sync Imported Data?",
+  "backupPostImportBody": "Your local data was restored from a .zip file. Upload it to Google Drive now, or pause auto-backup until you back up manually?",
+  "backupPostImportUploadNow": "Upload Now",
+  "backupPostImportPauseAuto": "Pause Auto-Backup",
   "backupRestoreConfirmTitle": "Restore Backup?",
   "backupRestoreConfirmBody": "This will replace local data with backup from {date} ({count} entries).",
   "@backupRestoreConfirmBody": {

@@ -3,10 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/backup/backup_coordinator.dart';
+import '../../data/backup/backup_models.dart';
+import '../../data/backup/cloud_backup_client.dart';
 import '../../l10n/app_localizations.dart';
 import 'manage_tags_screen.dart';
+import 'widgets/drive_conflict_dialog.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({
     super.key,
     this.onConnectDrive,
@@ -22,23 +26,318 @@ class SettingsScreen extends ConsumerWidget {
   final VoidCallback? onExportZip;
   final VoidCallback? onImportZip;
 
-  void _showComingSoon(BuildContext context, AppLocalizations l10n) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(l10n.settingsBackupComingSoon)),
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  void _showSnack(String message) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<bool> _confirmRestoreDialog({
+    required AppLocalizations l10n,
+    required int createdAtMs,
+    required int entryCount,
+  }) async {
+    final date = formatBackupDate(context, createdAtMs);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: Text(l10n.backupRestoreConfirmTitle),
+        content: Text(l10n.backupRestoreConfirmBody(date, entryCount)),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.actionConfirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _handleConnectDrive(AppLocalizations l10n) async {
+    if (widget.onConnectDrive != null) {
+      widget.onConnectDrive!();
+      return;
+    }
+
+    final coordinator = ref.read(backupCoordinatorProvider.notifier);
+    final outcome = await coordinator.connectAccount();
+    if (!mounted) {
+      return;
+    }
+
+    switch (outcome) {
+      case DriveConnectOutcome.connectedAndUploaded:
+        _showSnack(l10n.settingsDriveConnected);
+      case DriveConnectOutcome.remoteAvailableForEmptyLocal:
+        final remote = ref.read(backupCoordinatorProvider).lastRemoteBackup;
+        if (remote == null) {
+          _showSnack(l10n.settingsDriveConnected);
+          return;
+        }
+        final shouldRestore = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            title: Text(l10n.welcomeRestoreFoundTitle),
+            content: Text(l10n.welcomeRestoreFoundBody(remote.entryCount)),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.actionCancel),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.backupConflictRestoreDrive),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || shouldRestore != true) {
+          return;
+        }
+        final ok = await coordinator.restoreFromDrive();
+        if (!mounted) {
+          return;
+        }
+        _showSnack(ok ? l10n.backupRestoreSuccess : l10n.backupRestoreFailed);
+      case DriveConnectOutcome.conflictNeedsChoice:
+        final remote = coordinator.pendingRemoteBackup;
+        if (remote == null) {
+          await coordinator.cancelPendingConnect();
+          return;
+        }
+        final localCount = await ref
+            .read(mediaRepositoryProvider)
+            .countEntries();
+        if (!mounted) {
+          return;
+        }
+        final choice = await DriveConflictDialog.show(
+          context,
+          localCount: localCount,
+          remoteInfo: remote,
+        );
+        if (!mounted) {
+          return;
+        }
+        if (choice == DriveConflictChoice.restoreFromDrive) {
+          final ok = await coordinator.resolveConflictUseDrive();
+          if (!mounted) {
+            return;
+          }
+          _showSnack(ok ? l10n.backupRestoreSuccess : l10n.backupRestoreFailed);
+        } else if (choice == DriveConflictChoice.keepLocalToDrive) {
+          final ok = await coordinator.resolveConflictUseLocal();
+          if (!mounted) {
+            return;
+          }
+          _showSnack(
+            ok
+                ? l10n.settingsDriveBackupSuccess
+                : l10n.settingsDriveBackupFailed,
+          );
+        } else {
+          await coordinator.cancelPendingConnect();
+        }
+      case DriveConnectOutcome.cancelled:
+        _showSnack(l10n.settingsDriveDisconnected);
+      case DriveConnectOutcome.authFailed:
+        _showSnack(l10n.settingsDriveConnectFailed);
+    }
+  }
+
+  Future<void> _handleBackupNow(AppLocalizations l10n) async {
+    final ok = await ref.read(backupCoordinatorProvider.notifier).backupNow();
+    if (!mounted) {
+      return;
+    }
+    if (ok) {
+      _showSnack(l10n.settingsDriveBackupSuccess);
+    } else if (ref.read(backupCoordinatorProvider).needsReconnect) {
+      _showSnack(l10n.settingsDriveReconnectNeeded);
+    } else {
+      _showSnack(l10n.settingsDriveBackupFailed);
+    }
+  }
+
+  Future<void> _handleRestoreDrive(AppLocalizations l10n) async {
+    final coordinator = ref.read(backupCoordinatorProvider.notifier);
+    StagedBackup? staged;
+    try {
+      staged = await coordinator.downloadAndStageDriveBackup();
+      if (!mounted) {
+        if (staged != null) {
+          await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+        }
+        return;
+      }
+      if (staged == null) {
+        _showSnack(l10n.settingsDriveNoBackupFound);
+        return;
+      }
+
+      final confirmed = await _confirmRestoreDialog(
+        l10n: l10n,
+        createdAtMs: staged.manifest.createdAtMs,
+        entryCount: staged.manifest.entryCount,
       );
+      if (!confirmed) {
+        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+        return;
+      }
+      await coordinator.commitDriveRestore(staged);
+      staged = null;
+      if (!mounted) {
+        return;
+      }
+      _showSnack(l10n.backupRestoreSuccess);
+    } on AuthExpiredException {
+      if (staged != null) {
+        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      }
+      if (mounted) {
+        _showSnack(l10n.settingsDriveReconnectNeeded);
+      }
+    } catch (_) {
+      if (staged != null) {
+        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      }
+      if (mounted) {
+        _showSnack(l10n.backupRestoreFailed);
+      }
+    }
+  }
+
+  Future<void> _handleExportZip(AppLocalizations l10n) async {
+    try {
+      final appVersion = ref
+          .read(appVersionProvider)
+          .maybeWhen(data: (version) => version, orElse: () => '1.0.0');
+      await ref.read(localBackupControllerProvider).exportAndShare(appVersion);
+    } catch (_) {
+      if (mounted) {
+        _showSnack(l10n.settingsExportFailed);
+      }
+    }
+  }
+
+  Future<void> _handleImportZip(AppLocalizations l10n) async {
+    StagedBackup? staged;
+    try {
+      staged = await ref.read(localBackupControllerProvider).pickAndStageZip();
+    } on RestoreException {
+      if (mounted) {
+        _showSnack(l10n.settingsImportInvalid);
+      }
+      return;
+    } catch (_) {
+      if (mounted) {
+        _showSnack(l10n.backupRestoreFailed);
+      }
+      return;
+    }
+
+    if (staged == null) {
+      return;
+    }
+    if (!mounted) {
+      await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      return;
+    }
+
+    final confirmed = await _confirmRestoreDialog(
+      l10n: l10n,
+      createdAtMs: staged.manifest.createdAtMs,
+      entryCount: staged.manifest.entryCount,
+    );
+    if (!confirmed) {
+      await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      return;
+    }
+
+    final coordinator = ref.read(backupCoordinatorProvider.notifier);
+    try {
+      await coordinator.restoreFromLocalZip(staged);
+      staged = null;
+    } catch (_) {
+      if (staged != null) {
+        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      }
+      if (mounted) {
+        _showSnack(l10n.backupRestoreFailed);
+      }
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    _showSnack(l10n.backupRestoreSuccess);
+
+    if (!ref.read(backupCoordinatorProvider).isConnected) {
+      return;
+    }
+
+    final uploadNow = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: Text(l10n.backupPostImportTitle),
+        content: Text(l10n.backupPostImportBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.backupPostImportPauseAuto),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.backupPostImportUploadNow),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || uploadNow != true) {
+      return;
+    }
+    await _handleBackupNow(l10n);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final driveState = ref.watch(backupCoordinatorProvider);
+    final coordinator = ref.read(backupCoordinatorProvider.notifier);
     final autoBackup = ref.watch(driveAutoBackupPrefProvider);
     final wifiOnly = ref.watch(driveWifiOnlyPrefProvider);
     final localeOverride = ref.watch(localeOverrideProvider);
     final appVersion = ref
         .watch(appVersionProvider)
         .maybeWhen(data: (version) => version, orElse: () => '1.0.0');
+    final lastRemote = driveState.lastRemoteBackup;
+    final hasAccount = driveState.accountEmail != null;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -65,24 +364,142 @@ class SettingsScreen extends ConsumerWidget {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        const Icon(
-                          Icons.cloud_off_rounded,
+                        Icon(
+                          driveState.isConnected
+                              ? Icons.cloud_done_rounded
+                              : Icons.cloud_off_rounded,
                           size: 18,
-                          color: AppColors.textSecondary,
+                          color: driveState.isConnected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            l10n.settingsDriveDisconnected,
-                            style: const TextStyle(
+                            driveState.accountEmail ??
+                                l10n.settingsDriveDisconnected,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
+                              color: hasAccount
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
                             ),
                           ),
                         ),
+                        if (driveState.isConnected)
+                          Text(
+                            l10n.settingsDriveConnected,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
                       ],
                     ),
+                    if (driveState.needsReconnect) ...<Widget>[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.ratingStar.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.ratingStar.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 18,
+                                  color: AppColors.ratingStar,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.settingsDriveReconnectNeeded,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: driveState.isBusy
+                                    ? null
+                                    : () => _handleConnectDrive(l10n),
+                                child: Text(l10n.settingsDriveReconnect),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (lastRemote != null) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.settingsDriveLastBackup(
+                          formatBackupDate(context, lastRemote.createdAtMs),
+                          lastRemote.entryCount,
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if ((lastRemote?.hasPrevBackup ?? false) ||
+                        driveState.pendingBackup) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          if (lastRemote?.hasPrevBackup ?? false)
+                            _StatusBadge(
+                              icon: Icons.history_rounded,
+                              label: l10n.settingsDrivePrevAvailable,
+                            ),
+                          if (driveState.pendingBackup)
+                            _StatusBadge(
+                              icon: Icons.schedule_rounded,
+                              label: l10n.backupPending,
+                              accentColor: AppColors.ratingStar,
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (coordinator.isAutoBackupDeferred) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.settingsDriveDeferredNote,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (driveState.isBusy) ...<Widget>[
+                      const SizedBox(height: 10),
+                      const LinearProgressIndicator(
+                        color: AppColors.primary,
+                        backgroundColor: AppColors.elevatedSurface,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -100,6 +517,7 @@ class SettingsScreen extends ConsumerWidget {
                         ref
                             .read(driveAutoBackupPrefProvider.notifier)
                             .setValue(value);
+                        coordinator.setAutoBackup(value);
                       },
                     ),
                     SwitchListTile(
@@ -118,23 +536,43 @@ class SettingsScreen extends ConsumerWidget {
                         ref
                             .read(driveWifiOnlyPrefProvider.notifier)
                             .setValue(value);
+                        coordinator.setWifiOnly(value);
                       },
                     ),
                     const SizedBox(height: 8),
-                    ElevatedButton.icon(
-                      onPressed: onConnectDrive ??
-                          () => _showComingSoon(context, l10n),
-                      icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                      label: Text(l10n.settingsDriveConnect),
-                    ),
+                    if (!hasAccount)
+                      ElevatedButton.icon(
+                        onPressed: driveState.isBusy
+                            ? null
+                            : (widget.onConnectDrive ??
+                                  () => _handleConnectDrive(l10n)),
+                        icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                        label: Text(l10n.settingsDriveConnect),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: driveState.isBusy
+                            ? null
+                            : () => coordinator.disconnect(),
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: Text(l10n.settingsDriveDisconnect),
+                      ),
                     const SizedBox(height: 8),
                     OutlinedButton(
-                      onPressed: onBackupNow,
+                      onPressed:
+                          widget.onBackupNow ??
+                          (driveState.isConnected && !driveState.isBusy
+                              ? () => _handleBackupNow(l10n)
+                              : null),
                       child: Text(l10n.settingsDriveBackupNow),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
-                      onPressed: onRestoreDrive,
+                      onPressed:
+                          widget.onRestoreDrive ??
+                          (driveState.isConnected && !driveState.isBusy
+                              ? () => _handleRestoreDrive(l10n)
+                              : null),
                       child: Text(l10n.settingsDriveRestore),
                     ),
                   ],
@@ -148,14 +586,20 @@ class SettingsScreen extends ConsumerWidget {
                   children: <Widget>[
                     OutlinedButton.icon(
                       onPressed:
-                          onExportZip ?? () => _showComingSoon(context, l10n),
+                          widget.onExportZip ??
+                          (!driveState.isBusy
+                              ? () => _handleExportZip(l10n)
+                              : null),
                       icon: const Icon(Icons.upload_file_outlined, size: 18),
                       label: Text(l10n.settingsExportZip),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed:
-                          onImportZip ?? () => _showComingSoon(context, l10n),
+                          widget.onImportZip ??
+                          (!driveState.isBusy
+                              ? () => _handleImportZip(l10n)
+                              : null),
                       icon: const Icon(Icons.download_outlined, size: 18),
                       label: Text(l10n.settingsImportZip),
                     ),
@@ -324,6 +768,47 @@ class _SettingsSectionCard extends StatelessWidget {
             child,
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({
+    required this.icon,
+    required this.label,
+    this.accentColor = AppColors.textSecondary,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.elevatedSurface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icon, size: 14, color: accentColor),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: accentColor,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

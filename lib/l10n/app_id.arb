@@ -170,9 +170,17 @@
     }
   },
   "settingsDrivePrevAvailable": "Backup pengaman sebelumnya tersedia",
+  "settingsDriveReconnect": "Hubungkan Ulang",
+  "settingsDriveBackupSuccess": "Backup berhasil diunggah ke Google Drive",
+  "settingsDriveBackupFailed": "Backup gagal. Ditandai menunggu backup.",
+  "settingsDriveNoBackupFound": "Tidak ada backup ditemukan di Google Drive.",
+  "settingsDriveConnectFailed": "Gagal menghubungkan ke Google Drive.",
+  "settingsDriveDeferredNote": "Auto-backup ditunda setelah impor lokal. Ketuk Backup Sekarang untuk melanjutkan.",
   "settingsLocalBackup": "Backup Lokal (Offline)",
   "settingsExportZip": "Export Backup (.zip)",
   "settingsImportZip": "Import Backup (.zip)",
+  "settingsExportFailed": "Gagal mengekspor backup.",
+  "settingsImportInvalid": "Arsip backup tidak valid atau tidak kompatibel.",
   "settingsManageTags": "Kelola Tag",
   "settingsLanguage": "Bahasa",
   "settingsLanguageSystem": "Ikuti Perangkat",
@@ -180,8 +188,31 @@
   "settingsLanguageEn": "English",
   "backupConflictTitle": "Konflik Backup Ditemukan",
   "backupConflictBody": "Data lokal dan backup Google Drive sama-sama tersedia. Pilih versi yang ingin dipertahankan.",
+  "backupConflictLocalCount": "Di perangkat ini: {count} entri",
+  "@backupConflictLocalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupConflictRemoteCount": "Di Google Drive: {count} entri ({date})",
+  "@backupConflictRemoteCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "backupConflictRestoreDrive": "Pulihkan dari Drive",
   "backupConflictKeepLocal": "Simpan Data Lokal ke Drive",
+  "backupPostImportTitle": "Sinkronkan Data Impor?",
+  "backupPostImportBody": "Data lokal berhasil dipulihkan dari file .zip. Unggah ke Google Drive sekarang, atau tunda auto-backup sampai kamu backup manual?",
+  "backupPostImportUploadNow": "Unggah Sekarang",
+  "backupPostImportPauseAuto": "Tunda Auto-Backup",
   "backupRestoreConfirmTitle": "Pulihkan Backup?",
   "backupRestoreConfirmBody": "Data lokal akan diganti dengan backup tanggal {date} ({count} entri).",
   "@backupRestoreConfirmBody": {

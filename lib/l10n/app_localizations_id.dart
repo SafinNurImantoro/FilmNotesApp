@@ -381,6 +381,29 @@ class AppLocalizationsId extends AppLocalizations {
       'Backup pengaman sebelumnya tersedia';
 
   @override
+  String get settingsDriveReconnect => 'Hubungkan Ulang';
+
+  @override
+  String get settingsDriveBackupSuccess =>
+      'Backup berhasil diunggah ke Google Drive';
+
+  @override
+  String get settingsDriveBackupFailed =>
+      'Backup gagal. Ditandai menunggu backup.';
+
+  @override
+  String get settingsDriveNoBackupFound =>
+      'Tidak ada backup ditemukan di Google Drive.';
+
+  @override
+  String get settingsDriveConnectFailed =>
+      'Gagal menghubungkan ke Google Drive.';
+
+  @override
+  String get settingsDriveDeferredNote =>
+      'Auto-backup ditunda setelah impor lokal. Ketuk Backup Sekarang untuk melanjutkan.';
+
+  @override
   String get settingsLocalBackup => 'Backup Lokal (Offline)';
 
   @override
@@ -388,6 +411,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsImportZip => 'Import Backup (.zip)';
+
+  @override
+  String get settingsExportFailed => 'Gagal mengekspor backup.';
+
+  @override
+  String get settingsImportInvalid =>
+      'Arsip backup tidak valid atau tidak kompatibel.';
 
   @override
   String get settingsManageTags => 'Kelola Tag';
@@ -412,10 +442,33 @@ class AppLocalizationsId extends AppLocalizations {
       'Data lokal dan backup Google Drive sama-sama tersedia. Pilih versi yang ingin dipertahankan.';
 
   @override
+  String backupConflictLocalCount(int count) {
+    return 'Di perangkat ini: $count entri';
+  }
+
+  @override
+  String backupConflictRemoteCount(int count, String date) {
+    return 'Di Google Drive: $count entri ($date)';
+  }
+
+  @override
   String get backupConflictRestoreDrive => 'Pulihkan dari Drive';
 
   @override
   String get backupConflictKeepLocal => 'Simpan Data Lokal ke Drive';
+
+  @override
+  String get backupPostImportTitle => 'Sinkronkan Data Impor?';
+
+  @override
+  String get backupPostImportBody =>
+      'Data lokal berhasil dipulihkan dari file .zip. Unggah ke Google Drive sekarang, atau tunda auto-backup sampai kamu backup manual?';
+
+  @override
+  String get backupPostImportUploadNow => 'Unggah Sekarang';
+
+  @override
+  String get backupPostImportPauseAuto => 'Tunda Auto-Backup';
 
   @override
   String get backupRestoreConfirmTitle => 'Pulihkan Backup?';

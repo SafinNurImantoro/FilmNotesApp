@@ -1,16 +1,25 @@
+import 'dart:io';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/backup/backup_archive_service.dart';
+import '../../data/backup/backup_coordinator.dart';
+import '../../data/backup/cloud_backup_client.dart';
+import '../../data/backup/google_drive_backup_service.dart';
+import '../../data/backup/local_backup_controller.dart';
 import '../../data/db/database_helper.dart';
 import '../../data/db/repositories/media_repository.dart';
 import '../../data/db/repositories/stats_repository.dart';
 import '../../data/db/repositories/tag_repository.dart';
 import '../../data/storage/poster_storage_service.dart';
 import '../../data/tmdb/tmdb_service.dart';
+import '../../features/home/home_providers.dart';
 import '../config/app_config.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -36,6 +45,82 @@ final tagRepositoryProvider = Provider<TagRepository>((ref) {
 final statsRepositoryProvider = Provider<StatsRepository>((ref) {
   return StatsRepository(ref.watch(databaseHelperProvider));
 });
+
+final tempDirectoryProvider = Provider<Future<Directory> Function()>((ref) {
+  return getTemporaryDirectory;
+});
+
+final backupArchiveServiceProvider = Provider<BackupArchiveService>((ref) {
+  return BackupArchiveService(
+    databaseHelper: ref.watch(databaseHelperProvider),
+    mediaRepository: ref.watch(mediaRepositoryProvider),
+    posterStorageService: ref.watch(posterStorageServiceProvider),
+    getTempDir: ref.watch(tempDirectoryProvider),
+  );
+});
+
+final localBackupControllerProvider = Provider<LocalBackupController>((ref) {
+  return LocalBackupController(
+    archiveService: ref.watch(backupArchiveServiceProvider),
+    getTempDir: ref.watch(tempDirectoryProvider),
+  );
+});
+
+final cloudBackupClientProvider = Provider<CloudBackupClient>((ref) {
+  return GoogleDriveBackupService();
+});
+
+final backupCoordinatorProvider =
+    StateNotifierProvider<BackupCoordinator, DriveBackupState>((ref) {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      final cloudClient = ref.watch(cloudBackupClientProvider);
+      final archiveService = ref.watch(backupArchiveServiceProvider);
+      final mediaRepo = ref.watch(mediaRepositoryProvider);
+      final tagRepo = ref.watch(tagRepositoryProvider);
+      final getTempDir = ref.watch(tempDirectoryProvider);
+
+      Stream<List<ConnectivityResult>>? connectivityStream;
+      try {
+        connectivityStream = Connectivity().onConnectivityChanged;
+      } catch (_) {
+        connectivityStream = null;
+      }
+
+      return BackupCoordinator(
+        cloudClient: cloudClient,
+        archiveService: archiveService,
+        mediaRepository: mediaRepo,
+        prefs: prefs,
+        connectivityStream: connectivityStream,
+        getTempDir: getTempDir,
+        getAppVersion: () => ref.read(appVersionProvider.future),
+        onDataRestored: () async {
+          try {
+            PaintingBinding.instance.imageCache.clear();
+            PaintingBinding.instance.imageCache.clearLiveImages();
+          } catch (_) {
+            // Image cache may be unavailable in pure unit tests.
+          }
+          try {
+            final selectedTagId = ref.read(entryFilterProvider).tagId;
+            if (selectedTagId != null) {
+              final tags = await tagRepo.getAllTags();
+              final stillExists = tags.any((tag) => tag.id == selectedTagId);
+              if (!stillExists) {
+                ref.read(entryFilterProvider.notifier).clearTag();
+              }
+            }
+          } on StateError {
+            // ProviderScope may already be disposed in teardown.
+          } catch (_) {}
+          try {
+            ref.read(dataVersionProvider.notifier).state++;
+          } on StateError {
+            // ProviderScope may already be disposed in teardown.
+          }
+        },
+      );
+    });
 
 final appVersionProvider = FutureProvider<String>((ref) async {
   try {
@@ -165,6 +250,15 @@ final dataVersionProvider = StateProvider<int>((ref) => 0);
 void bumpDataVersion(ProviderContainer container) {
   try {
     container.read(dataVersionProvider.notifier).state++;
+  } on StateError {
+    // ProviderScope may already be disposed in teardown.
+  }
+}
+
+void recordLocalDataMutation(ProviderContainer container) {
+  bumpDataVersion(container);
+  try {
+    container.read(backupCoordinatorProvider.notifier).notifyDataChanged();
   } on StateError {
     // ProviderScope may already be disposed in teardown.
   }

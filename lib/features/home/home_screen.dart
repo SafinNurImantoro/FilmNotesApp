@@ -149,7 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _showNotice('$error');
       return;
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 
   Future<void> _confirmAndDelete(MediaEntry entry) async {
@@ -166,7 +166,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!deleted) {
       return;
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 
   Future<void> _showStatusSheet(WatchStatus? currentStatus) async {

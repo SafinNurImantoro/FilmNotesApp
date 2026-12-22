@@ -430,7 +430,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         await _evictPosterCache(posterStorage, oldPosterPath);
       }
 
-      bumpDataVersion(container);
+      recordLocalDataMutation(container);
 
       if (galleryPosterFailed) {
         messenger?.hideCurrentSnackBar();

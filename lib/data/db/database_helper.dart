@@ -32,6 +32,8 @@ class DatabaseHelper {
   final String dbPath;
   final DatabaseFactory _databaseFactory;
 
+  DatabaseFactory get databaseFactory => _databaseFactory;
+
   Database? _db;
   Future<Database>? _openFuture;
   final Map<String, Future<void>> _pendingSnapshots = <String, Future<void>>{};

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite/sqflite.dart';
 
 import '../db/database_helper.dart';
@@ -27,7 +26,7 @@ class BackupArchiveService {
     MovePathFn? movePath,
   }) : _getTempDir = getTempDir ?? getTemporaryDirectory,
        _validationDatabaseFactory =
-           validationDatabaseFactory ?? sqflite.databaseFactory,
+           validationDatabaseFactory ?? databaseHelper.databaseFactory,
        _movePath = movePath ?? defaultMovePath;
 
   static const String _manifestFilename = 'manifest.json';

@@ -54,7 +54,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 
   Future<void> _pickRating(MediaEntry entry) async {
@@ -76,7 +76,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 
   Future<void> _showStatusSheet(MediaEntry entry) async {
@@ -156,7 +156,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       _showNotice('$error');
       return;
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 
   void _handleEdit(MediaEntry entry) {
@@ -192,7 +192,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     if (mounted) {
       Navigator.of(context).pop();
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 
   static String _buildMetadataLine(AppLocalizations l10n, MediaEntry entry) {
@@ -463,7 +463,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                       if (_isDeleted) {
                         return;
                       }
-                      bumpDataVersion(container);
+                      recordLocalDataMutation(container);
                     },
                   ),
                 ],

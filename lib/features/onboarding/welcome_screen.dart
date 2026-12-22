@@ -3,15 +3,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/backup/backup_coordinator.dart';
 import '../../l10n/app_localizations.dart';
+import '../settings/widgets/drive_conflict_dialog.dart';
 
-class WelcomeScreen extends ConsumerWidget {
+class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key, this.onConnectDrive});
 
   final VoidCallback? onConnectDrive;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
+  bool _isConnecting = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
@@ -103,11 +112,16 @@ class WelcomeScreen extends ConsumerWidget {
                               width: double.infinity,
                               height: 52,
                               child: ElevatedButton(
-                                onPressed: () {
-                                  ref
-                                      .read(onboardingCompleteProvider.notifier)
-                                      .completeOnboarding();
-                                },
+                                onPressed: _isConnecting
+                                    ? null
+                                    : () {
+                                        ref
+                                            .read(
+                                              onboardingCompleteProvider
+                                                  .notifier,
+                                            )
+                                            .completeOnboarding();
+                                      },
                                 child: Text(l10n.welcomeStartWithoutAccount),
                               ),
                             ),
@@ -116,9 +130,22 @@ class WelcomeScreen extends ConsumerWidget {
                               width: double.infinity,
                               height: 52,
                               child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    _handleConnectDrive(context, l10n),
-                                icon: const Icon(Icons.cloud_outlined, size: 20),
+                                onPressed: _isConnecting
+                                    ? null
+                                    : () => _handleConnectDrive(context, l10n),
+                                icon: _isConnecting
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.primary,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.cloud_outlined,
+                                        size: 20,
+                                      ),
                                 label: Text(l10n.welcomeConnectDrive),
                               ),
                             ),
@@ -136,15 +163,164 @@ class WelcomeScreen extends ConsumerWidget {
     );
   }
 
-  void _handleConnectDrive(BuildContext context, AppLocalizations l10n) {
-    if (onConnectDrive != null) {
-      onConnectDrive!();
-      return;
-    }
+  void _showSnack(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(content: Text(l10n.settingsDriveDisconnected)),
-    );
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _handleConnectDrive(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
+    if (widget.onConnectDrive != null) {
+      widget.onConnectDrive!();
+      return;
+    }
+
+    setState(() => _isConnecting = true);
+    try {
+      final coordinator = ref.read(backupCoordinatorProvider.notifier);
+      final outcome = await coordinator.connectAccount();
+      if (!mounted) {
+        return;
+      }
+
+      switch (outcome) {
+        case DriveConnectOutcome.connectedAndUploaded:
+          await ref
+              .read(onboardingCompleteProvider.notifier)
+              .completeOnboarding();
+        case DriveConnectOutcome.remoteAvailableForEmptyLocal:
+          if (mounted) {
+            setState(() => _isConnecting = false);
+          }
+          final remote = ref.read(backupCoordinatorProvider).lastRemoteBackup;
+          if (remote == null) {
+            await ref
+                .read(onboardingCompleteProvider.notifier)
+                .completeOnboarding();
+            return;
+          }
+          final formattedDate = formatBackupDate(this.context, remote.createdAtMs);
+          final shouldRestore = await showDialog<bool>(
+            context: this.context,
+            builder: (dialogContext) => AlertDialog(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              title: Text(l10n.welcomeRestoreFoundTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(l10n.welcomeRestoreFoundBody(remote.entryCount)),
+                  const SizedBox(height: 8),
+                  Text(
+                    formattedDate,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(l10n.actionCancel),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(l10n.backupConflictRestoreDrive),
+                ),
+              ],
+            ),
+          );
+          if (!mounted) {
+            return;
+          }
+          if (shouldRestore == true) {
+            setState(() => _isConnecting = true);
+            final ok = await coordinator.restoreFromDrive();
+            if (!mounted) {
+              return;
+            }
+            _showSnack(
+              ok ? l10n.backupRestoreSuccess : l10n.backupRestoreFailed,
+            );
+            if (!ok) {
+              return;
+            }
+          }
+          await ref
+              .read(onboardingCompleteProvider.notifier)
+              .completeOnboarding();
+        case DriveConnectOutcome.conflictNeedsChoice:
+          if (mounted) {
+            setState(() => _isConnecting = false);
+          }
+          final remote = coordinator.pendingRemoteBackup;
+          if (remote == null) {
+            await coordinator.cancelPendingConnect();
+            return;
+          }
+          final localCount = await ref
+              .read(mediaRepositoryProvider)
+              .countEntries();
+          if (!mounted) {
+            return;
+          }
+          final choice = await DriveConflictDialog.show(
+            this.context,
+            localCount: localCount,
+            remoteInfo: remote,
+          );
+          if (!mounted) {
+            return;
+          }
+          if (choice == DriveConflictChoice.restoreFromDrive) {
+            setState(() => _isConnecting = true);
+            final ok = await coordinator.resolveConflictUseDrive();
+            if (!mounted) {
+              return;
+            }
+            _showSnack(
+              ok ? l10n.backupRestoreSuccess : l10n.backupRestoreFailed,
+            );
+            if (ok) {
+              await ref
+                  .read(onboardingCompleteProvider.notifier)
+                  .completeOnboarding();
+            }
+          } else if (choice == DriveConflictChoice.keepLocalToDrive) {
+            setState(() => _isConnecting = true);
+            final ok = await coordinator.resolveConflictUseLocal();
+            if (!mounted) {
+              return;
+            }
+            _showSnack(
+              ok
+                  ? l10n.settingsDriveBackupSuccess
+                  : l10n.settingsDriveBackupFailed,
+            );
+            await ref
+                .read(onboardingCompleteProvider.notifier)
+                .completeOnboarding();
+          } else {
+            await coordinator.cancelPendingConnect();
+          }
+        case DriveConnectOutcome.cancelled:
+          _showSnack(l10n.settingsDriveDisconnected);
+        case DriveConnectOutcome.authFailed:
+          _showSnack(l10n.settingsDriveConnectFailed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isConnecting = false);
+      }
+    }
   }
 }

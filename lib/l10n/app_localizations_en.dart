@@ -381,6 +381,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDrivePrevAvailable => 'Previous safety backup available';
 
   @override
+  String get settingsDriveReconnect => 'Reconnect';
+
+  @override
+  String get settingsDriveBackupSuccess => 'Backup uploaded to Google Drive';
+
+  @override
+  String get settingsDriveBackupFailed => 'Backup failed. Marked as pending.';
+
+  @override
+  String get settingsDriveNoBackupFound => 'No backup found in Google Drive.';
+
+  @override
+  String get settingsDriveConnectFailed => 'Could not connect to Google Drive.';
+
+  @override
+  String get settingsDriveDeferredNote =>
+      'Auto-backup paused after local import. Tap Backup Now to resume.';
+
+  @override
   String get settingsLocalBackup => 'Local Backup (Offline)';
 
   @override
@@ -388,6 +407,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsImportZip => 'Import Backup (.zip)';
+
+  @override
+  String get settingsExportFailed => 'Failed to export backup.';
+
+  @override
+  String get settingsImportInvalid => 'Invalid or incompatible backup archive.';
 
   @override
   String get settingsManageTags => 'Manage Tags';
@@ -412,10 +437,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'Both your device and Google Drive already have data. Choose which version to keep.';
 
   @override
+  String backupConflictLocalCount(int count) {
+    return 'On this device: $count entries';
+  }
+
+  @override
+  String backupConflictRemoteCount(int count, String date) {
+    return 'In Google Drive: $count entries ($date)';
+  }
+
+  @override
   String get backupConflictRestoreDrive => 'Restore from Drive';
 
   @override
   String get backupConflictKeepLocal => 'Backup Local Data to Drive';
+
+  @override
+  String get backupPostImportTitle => 'Sync Imported Data?';
+
+  @override
+  String get backupPostImportBody =>
+      'Your local data was restored from a .zip file. Upload it to Google Drive now, or pause auto-backup until you back up manually?';
+
+  @override
+  String get backupPostImportUploadNow => 'Upload Now';
+
+  @override
+  String get backupPostImportPauseAuto => 'Pause Auto-Backup';
 
   @override
   String get backupRestoreConfirmTitle => 'Restore Backup?';

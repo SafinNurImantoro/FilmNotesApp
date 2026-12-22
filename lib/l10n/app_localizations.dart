@@ -785,6 +785,42 @@ abstract class AppLocalizations {
   /// **'Previous safety backup available'**
   String get settingsDrivePrevAvailable;
 
+  /// No description provided for @settingsDriveReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get settingsDriveReconnect;
+
+  /// No description provided for @settingsDriveBackupSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup uploaded to Google Drive'**
+  String get settingsDriveBackupSuccess;
+
+  /// No description provided for @settingsDriveBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed. Marked as pending.'**
+  String get settingsDriveBackupFailed;
+
+  /// No description provided for @settingsDriveNoBackupFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup found in Google Drive.'**
+  String get settingsDriveNoBackupFound;
+
+  /// No description provided for @settingsDriveConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to Google Drive.'**
+  String get settingsDriveConnectFailed;
+
+  /// No description provided for @settingsDriveDeferredNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-backup paused after local import. Tap Backup Now to resume.'**
+  String get settingsDriveDeferredNote;
+
   /// No description provided for @settingsLocalBackup.
   ///
   /// In en, this message translates to:
@@ -802,6 +838,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import Backup (.zip)'**
   String get settingsImportZip;
+
+  /// No description provided for @settingsExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to export backup.'**
+  String get settingsExportFailed;
+
+  /// No description provided for @settingsImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid or incompatible backup archive.'**
+  String get settingsImportInvalid;
 
   /// No description provided for @settingsManageTags.
   ///
@@ -845,6 +893,18 @@ abstract class AppLocalizations {
   /// **'Both your device and Google Drive already have data. Choose which version to keep.'**
   String get backupConflictBody;
 
+  /// No description provided for @backupConflictLocalCount.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device: {count} entries'**
+  String backupConflictLocalCount(int count);
+
+  /// No description provided for @backupConflictRemoteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'In Google Drive: {count} entries ({date})'**
+  String backupConflictRemoteCount(int count, String date);
+
   /// No description provided for @backupConflictRestoreDrive.
   ///
   /// In en, this message translates to:
@@ -856,6 +916,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup Local Data to Drive'**
   String get backupConflictKeepLocal;
+
+  /// No description provided for @backupPostImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Imported Data?'**
+  String get backupPostImportTitle;
+
+  /// No description provided for @backupPostImportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your local data was restored from a .zip file. Upload it to Google Drive now, or pause auto-backup until you back up manually?'**
+  String get backupPostImportBody;
+
+  /// No description provided for @backupPostImportUploadNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Now'**
+  String get backupPostImportUploadNow;
+
+  /// No description provided for @backupPostImportPauseAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause Auto-Backup'**
+  String get backupPostImportPauseAuto;
 
   /// No description provided for @backupRestoreConfirmTitle.
   ///

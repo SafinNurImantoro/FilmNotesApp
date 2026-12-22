@@ -244,7 +244,7 @@ class ManageTagsScreen extends ConsumerWidget {
     } on StateError {
       // ProviderScope may already be disposed in teardown.
     }
-    bumpDataVersion(container);
+    recordLocalDataMutation(container);
   }
 }
 
@@ -325,7 +325,7 @@ class _TagNameDialogState extends ConsumerState<_TagNameDialog> {
       } else {
         await repo.renameTag(widget.editingTag!.id, trimmed);
       }
-      bumpDataVersion(container);
+      recordLocalDataMutation(container);
       if (mounted) {
         Navigator.of(context).pop();
       }
