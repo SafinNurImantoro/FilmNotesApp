@@ -406,6 +406,53 @@ void main() {
       );
     });
 
+    test('throws TmdbException without leaking API key on ClientException', () async {
+      const secretApiKey = 'super-secret-tmdb-key-12345';
+      final client = MockClient(
+        (request) async => throw http.ClientException('boom', request.url),
+      );
+      final service = TmdbService(apiKey: secretApiKey, client: client);
+
+      await expectLater(
+        service.searchMulti('matrix', localeCode: 'en'),
+        throwsA(
+          isA<TmdbException>()
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  isNot(contains(secretApiKey)),
+                  isNot(contains('api_key=')),
+                ),
+              )
+              .having(
+                (e) => e.toString(),
+                'toString',
+                isNot(contains(secretApiKey)),
+              ),
+        ),
+      );
+      await expectLater(
+        service.fetchDetails(603, MediaType.movie, localeCode: 'en'),
+        throwsA(
+          isA<TmdbException>()
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  isNot(contains(secretApiKey)),
+                  isNot(contains('api_key=')),
+                ),
+              )
+              .having(
+                (e) => e.toString(),
+                'toString',
+                isNot(contains(secretApiKey)),
+              ),
+        ),
+      );
+    });
+
     test('downloadImage_returns_null_on_network_error_without_throwing', () async {
       final failingClient = MockClient(
         (request) async => throw http.ClientException('No internet'),

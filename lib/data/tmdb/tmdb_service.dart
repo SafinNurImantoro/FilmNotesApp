@@ -18,6 +18,10 @@ class TmdbService {
   static const String _baseUrl = 'https://api.themoviedb.org/3';
   static const String _posterBaseUrl = 'https://image.tmdb.org/t/p/w500';
   static const String _backdropBaseUrl = 'https://image.tmdb.org/t/p/w780';
+  static final RegExp _apiKeyParamPattern = RegExp(
+    r'api_key=[^&\s\)\]]*',
+    caseSensitive: false,
+  );
 
   final String _apiKey;
   final bool _ownsClient;
@@ -213,7 +217,7 @@ class TmdbService {
     try {
       response = await _client.get(uri);
     } catch (error) {
-      throw TmdbException('$context request failed: $error');
+      throw TmdbException('$context request failed: ${_sanitizeError(error)}');
     }
 
     if (response.statusCode != 200) {
@@ -227,7 +231,9 @@ class TmdbService {
     try {
       decoded = jsonDecode(response.body);
     } catch (error) {
-      throw TmdbException('$context returned invalid JSON: $error');
+      throw TmdbException(
+        '$context returned invalid JSON: ${_sanitizeError(error)}',
+      );
     }
 
     if (decoded is! Map<String, Object?>) {
@@ -235,6 +241,19 @@ class TmdbService {
     }
 
     return decoded;
+  }
+
+  String _sanitizeError(Object error) {
+    final raw = error is http.ClientException ? error.message : error.toString();
+    var sanitized = raw.replaceAll(_apiKeyParamPattern, '[REDACTED]');
+    if (_apiKey.isNotEmpty) {
+      sanitized = sanitized.replaceAll(_apiKey, '[REDACTED]');
+      final encodedKey = Uri.encodeQueryComponent(_apiKey);
+      if (encodedKey != _apiKey) {
+        sanitized = sanitized.replaceAll(encodedKey, '[REDACTED]');
+      }
+    }
+    return sanitized;
   }
 
   static String _mapLocale(String localeCode) {
