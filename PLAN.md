@@ -6,7 +6,7 @@
 
 **Architecture:** Local SQLite via `sqflite` (`scenema.db` v1) paired with relative-path local poster/backdrop storage (`<appDocDir>/posters/`), plain `flutter_riverpod` providers (zero `build_runner` codegen), and a single `scenema_backup.zip` archive pipeline shared between Google Drive (`latest` + `prev` slots) and local Export/Import.
 
-**Tech Stack:** Flutter (Android, `minSdk 23`, `com.safin.scenema`), `sqflite`, `path`, `path_provider`, `uuid`, `flutter_riverpod`, `flutter_quill`, `http`, `image_picker`, `image`, `archive`, `share_plus`, `file_picker`, `google_sign_in`, `googleapis`, `connectivity_plus`, `fl_chart`, `shared_preferences`, `intl`, `package_info_plus`, `flutter_localizations` (`id`/`en`), `sqflite_common_ffi` (dev).
+**Tech Stack:** Flutter (Android, `minSdk 24` / `flutter.minSdkVersion`, `com.safin.scenema`), `sqflite`, `path`, `path_provider`, `uuid`, `flutter_riverpod`, `flutter_quill`, `http`, `image_picker`, `image`, `archive`, `share_plus`, `file_picker`, `google_sign_in`, `googleapis`, `connectivity_plus`, `fl_chart`, `shared_preferences`, `intl`, `package_info_plus`, `flutter_localizations` (`id`/`en`), `sqflite_common_ffi` (dev).
 
 **Spec:** `docs/superpowers/specs/2026-12-21-scenema-design.md`
 
@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Platform: Android only for v1 (`minSdk 23`, `targetSdk` default of installed Flutter SDK), `applicationId: com.safin.scenema`.
+- Platform: Android only for v1 (`minSdk 24` via `flutter.minSdkVersion` — bumped from 23 because `image_picker_android` requires API 24+; `targetSdk` default of installed Flutter SDK), `applicationId: com.safin.scenema`.
 - Zero `build_runner` / codegen dependencies (`sqflite` + manual `flutter_riverpod` providers + built-in Flutter `l10n`).
 - Offline-first: all browsing, search, filter, manual CRUD, ratings, notes, and stats must work 100% offline with no forced login.
 - Poster & backdrop columns (`poster_path`, `backdrop_path`) store **relative filenames only** inside `<appDocDir>/posters/` (never absolute paths); images resized/compressed to max width `600px` (poster) and `1000px` (backdrop), JPEG quality `80`.
@@ -498,23 +498,23 @@ e:\Ngulik\FilmNotesApp\
   - `class BackupArchiveService { Future<File> buildBackupZip({required String outputPath, required String appVersion}); Future<StagedBackup> stageAndValidateZip(String zipPath); Future<void> commitStagedRestore(StagedBackup staged); Future<void> cleanupStaging(StagedBackup staged); }`
   - `class LocalBackupController { Future<void> exportAndShare(String appVersion); Future<StagedBackup?> pickAndStageZip(); }`
 
-- [ ] **Step 1: Write failing tests in `test/data/backup_archive_service_test.dart`**
+- [x] **Step 1: Write failing tests in `test/data/backup_archive_service_test.dart`**
   - `buildBackupZip_bundles_manifest_consistent_db_and_only_referenced_posters`: adds orphan file in `posters/`, builds `.zip`, verifies orphan is NOT in archive while referenced poster and `manifest.json` ARE present.
   - `stageAndValidateZip_rejects_corrupted_truncated_zip_without_touching_live_db` (**Review Focus #2**).
   - `stageAndValidateZip_rejects_future_schema_version` (`schema_version: 99` throws `RestoreException(futureSchema)`) (**Review Focus #2**).
   - `stageAndValidateZip_rejects_corrupt_sqlite_integrity` (non-SQLite bytes inside `scenema.db` throws `RestoreException(integrityCheckFailed)`) (**Review Focus #2**).
   - `commitStagedRestore_swaps_db_and_posters_and_rolls_back_on_failure`: verifies successful full restore AND verifies simulated copy failure restores original DB + posters intact (**Review Focus #2**).
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/data/backup_archive_service_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `backup_models.dart`, `backup_archive_service.dart`, and `local_backup_controller.dart`**
+- [x] **Step 3: Implement `backup_models.dart`, `backup_archive_service.dart`, and `local_backup_controller.dart`**
   - Build snapshot via `databaseHelper.createSnapshotTo(...)` (`VACUUM INTO`), prune unreferenced poster files only *after* building or skip them during zipping.
   - Validate archive safely (guard zip-slip paths using `path.basename`/normalized prefix), parse `manifest.json`, verify `schemaVersion <= DatabaseHelper.schemaVersion`, open staged DB read-only and run `PRAGMA integrity_check`.
   - Commit algorithm per Spec Section 6: close DB → move old `scenema.db` & `posters/` to `<tempDir>/rollback_backup/` → move staged files to `<appDocDir>/` → reopen DB → on any error restore from rollback dir & reopen DB → always clean temp dirs on finish.
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/data/backup_archive_service_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/data/backup/backup_models.dart lib/data/backup/backup_archive_service.dart lib/data/backup/local_backup_controller.dart test/data/backup_archive_service_test.dart`
   - `git commit -m "feat: add unified zip backup builder and atomic restore with rollback"`
 
@@ -537,24 +537,24 @@ e:\Ngulik\FilmNotesApp\
   - `class BackupCoordinator extends StateNotifier<DriveBackupState>` with methods: `init()`, `connectAccount()`, `resolveConflictUseDrive()`, `resolveConflictUseLocal()`, `disconnect()`, `backupNow()`, `restoreFromDrive()`, `restoreFromLocalZip()`, `notifyDataChanged()`, `onAppPaused()`, `setAutoBackup(bool)`, `setWifiOnly(bool)`.
   - `DriveConflictDialog.show(BuildContext context, {required int localCount, required BackupInfo remoteInfo})`
 
-- [ ] **Step 1: Write failing unit tests in `test/data/backup_coordinator_test.dart`** (using fake `CloudBackupClient`, fake connectivity, fake clock)
+- [x] **Step 1: Write failing unit tests in `test/data/backup_coordinator_test.dart`** (using fake `CloudBackupClient`, fake connectivity, fake clock)
   - `connect_with_empty_local_and_existing_remote_offers_restore_without_uploading`: returns `remoteAvailableForEmptyLocal`, zero uploads (**Review Focus #1**).
   - `connect_with_nonempty_local_and_existing_remote_returns_conflict_and_never_overwrites`: returns `conflictNeedsChoice`, zero uploads; calling `resolveConflictUseLocal()` triggers `uploadBackupWithRotation` (**Review Focus #1**).
   - `auto_backup_respects_wifi_only_30s_debounce_and_5m_throttle`: skips upload on mobile data when `wifiOnly == true`, collapses rapid edits within 30s into 1 upload, defers second upload within 5m and marks `pendingBackup == true`.
   - `auth_expired_sets_needsReconnect_and_pendingBackup_without_throwing`: `uploadBackupWithRotation` throws `AuthExpiredException` → `state.needsReconnect == true`, `state.pendingBackup == true`, offline app remains usable (**Review Focus #3**).
   - `post_local_import_does_not_auto_overwrite_drive_silently`.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/data/backup_coordinator_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `CloudBackupClient`, `GoogleDriveBackupService`, `BackupCoordinator`, `DriveConflictDialog`**
+- [x] **Step 3: Implement `CloudBackupClient`, `GoogleDriveBackupService`, `BackupCoordinator`, `DriveConflictDialog`**
   - In `GoogleDriveBackupService`: request scope `https://www.googleapis.com/auth/drive.appdata`; on `uploadBackupWithRotation`, rename/replace existing `scenema_backup_latest.zip` → `scenema_backup_prev.zip` (deleting any older `prev` only after confirming the new upload succeeds), store `entry_count` and `created_at_ms` in `appProperties`.
   - Persist `autoBackupEnabled` (default `true`), `wifiOnly` (default `true`), and `pendingBackup` in `SharedPreferences`.
   - Wire `BackupCoordinator` into `WelcomeScreen` (1-tap Restore offer on empty local DB), `SettingsScreen` (full Drive card, reconnect banner when `needsReconnect == true`, local Export/Import `.zip` + post-import prompt to upload or pause auto-backup), and call `notifyDataChanged()` after mutations in Detail/EntryForm/Home/ManageTags.
   - Hook `AppLifecycleState.paused` via `WidgetsBindingObserver` in `MainShell` to call `onAppPaused()`.
-- [ ] **Step 4: Run full test suite, analyzer, and Android debug build check**
+- [x] **Step 4: Run full test suite, analyzer, and Android debug build check**
   - Run: `flutter test && flutter analyze && flutter build apk --debug`
   - Expected: All unit/widget tests PASS, analyzer clean, debug APK builds cleanly.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/ test/`
   - `git commit -m "feat: add Google Drive appDataFolder sync, conflict rules, and full backup UI"`
 
