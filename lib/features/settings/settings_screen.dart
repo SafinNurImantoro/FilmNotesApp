@@ -82,13 +82,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     switch (outcome) {
       case DriveConnectOutcome.connectedAndUploaded:
-        _showSnack(l10n.settingsDriveConnected);
+        final driveState = ref.read(backupCoordinatorProvider);
+        if (driveState.needsReconnect) {
+          _showSnack(l10n.settingsDriveReconnectNeeded);
+        } else if (driveState.lastError != null) {
+          _showSnack(l10n.settingsDriveBackupFailed);
+        } else if (driveState.pendingBackup) {
+          _showSnack(l10n.backupPending);
+        } else {
+          _showSnack(l10n.settingsDriveConnected);
+        }
       case DriveConnectOutcome.remoteAvailableForEmptyLocal:
         final remote = coordinator.pendingRemoteBackup;
         if (remote == null) {
           await coordinator.cancelPendingConnect();
           return;
         }
+        final formattedDate = formatBackupDate(context, remote.createdAtMs);
         final shouldRestore = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -98,7 +108,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               side: const BorderSide(color: AppColors.border),
             ),
             title: Text(l10n.welcomeRestoreFoundTitle),
-            content: Text(l10n.welcomeRestoreFoundBody(remote.entryCount)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(l10n.welcomeRestoreFoundBody(remote.entryCount)),
+                const SizedBox(height: 8),
+                Text(
+                  formattedDate,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -188,12 +212,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _handleRestoreDrive(AppLocalizations l10n) async {
     final coordinator = ref.read(backupCoordinatorProvider.notifier);
+    final archiveService = ref.read(backupArchiveServiceProvider);
     StagedBackup? staged;
     try {
       staged = await coordinator.downloadAndStageDriveBackup();
       if (!mounted) {
         if (staged != null) {
-          await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+          await archiveService.cleanupStaging(staged);
         }
         return;
       }
@@ -207,8 +232,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         createdAtMs: staged.manifest.createdAtMs,
         entryCount: staged.manifest.entryCount,
       );
+      if (!mounted) {
+        await archiveService.cleanupStaging(staged);
+        return;
+      }
       if (!confirmed) {
-        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+        await archiveService.cleanupStaging(staged);
         return;
       }
       await coordinator.commitDriveRestore(staged);
@@ -219,14 +248,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _showSnack(l10n.backupRestoreSuccess);
     } on AuthExpiredException {
       if (staged != null) {
-        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+        await archiveService.cleanupStaging(staged);
       }
       if (mounted) {
         _showSnack(l10n.settingsDriveReconnectNeeded);
       }
     } catch (_) {
       if (staged != null) {
-        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+        await archiveService.cleanupStaging(staged);
       }
       if (mounted) {
         _showSnack(l10n.backupRestoreFailed);
@@ -248,9 +277,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _handleImportZip(AppLocalizations l10n) async {
+    final localController = ref.read(localBackupControllerProvider);
+    final archiveService = ref.read(backupArchiveServiceProvider);
+    final coordinator = ref.read(backupCoordinatorProvider.notifier);
     StagedBackup? staged;
     try {
-      staged = await ref.read(localBackupControllerProvider).pickAndStageZip();
+      staged = await localController.pickAndStageZip();
     } on RestoreException {
       if (mounted) {
         _showSnack(l10n.settingsImportInvalid);
@@ -267,7 +299,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
     if (!mounted) {
-      await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      await archiveService.cleanupStaging(staged);
       return;
     }
 
@@ -276,18 +308,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       createdAtMs: staged.manifest.createdAtMs,
       entryCount: staged.manifest.entryCount,
     );
+    if (!mounted) {
+      await archiveService.cleanupStaging(staged);
+      return;
+    }
     if (!confirmed) {
-      await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+      await archiveService.cleanupStaging(staged);
       return;
     }
 
-    final coordinator = ref.read(backupCoordinatorProvider.notifier);
     try {
       await coordinator.restoreFromLocalZip(staged);
       staged = null;
     } catch (_) {
       if (staged != null) {
-        await ref.read(backupArchiveServiceProvider).cleanupStaging(staged);
+        await archiveService.cleanupStaging(staged);
       }
       if (mounted) {
         _showSnack(l10n.backupRestoreFailed);
@@ -490,7 +525,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                       ),
                     ],
-                    if (driveState.isAutoBackupDeferred) ...<Widget>[
+                    if (hasAccount && driveState.isAutoBackupDeferred) ...<Widget>[
                       const SizedBox(height: 8),
                       Text(
                         l10n.settingsDriveDeferredNote,

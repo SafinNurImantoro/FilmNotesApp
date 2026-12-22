@@ -271,6 +271,37 @@ void main() {
       expect(entries.where((e) => e.path.endsWith('.tmp')), isEmpty);
     });
 
+    test('pruneOrphans_skips_reserved_in_flight_filenames_until_released', () async {
+      await Directory(postersDirPath).create(recursive: true);
+      final reservedFile = File(p.join(postersDirPath, 'inflight_poster.jpg'));
+      final orphanFile = File(p.join(postersDirPath, 'stale_orphan.jpg'));
+      await reservedFile.writeAsBytes(<int>[1, 2, 3]);
+      await orphanFile.writeAsBytes(<int>[4, 5, 6]);
+
+      // Invalid traversal names are ignored.
+      service.reserveFilename('../escape.jpg');
+      service.releaseFilename('../escape.jpg');
+
+      // Ref-counted reservations protect the file until all holders release.
+      service.reserveFilename('inflight_poster.jpg');
+      service.reserveFilename('inflight_poster.jpg');
+
+      final firstPrune = await service.pruneOrphans(<String>{});
+      expect(firstPrune, 1);
+      expect(await orphanFile.exists(), isFalse);
+      expect(await reservedFile.exists(), isTrue);
+
+      service.releaseFilename('inflight_poster.jpg');
+      final secondPrune = await service.pruneOrphans(<String>{});
+      expect(secondPrune, 0);
+      expect(await reservedFile.exists(), isTrue);
+
+      service.releaseFilename('inflight_poster.jpg');
+      final thirdPrune = await service.pruneOrphans(<String>{});
+      expect(thirdPrune, 1);
+      expect(await reservedFile.exists(), isFalse);
+    });
+
     test('rejects invalid entryId values', () async {
       final input = _createPngBytes(width: 100, height: 150);
       const invalidIds = <String>[

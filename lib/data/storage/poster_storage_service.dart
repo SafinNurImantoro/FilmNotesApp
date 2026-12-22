@@ -27,6 +27,30 @@ class PosterStorageService {
   final String postersDirPath;
   final Map<String, Future<void>> _pendingWrites = <String, Future<void>>{};
   final Set<String> _inFlightTempPaths = <String>{};
+  final Map<String, int> _inFlightFinalFilenames = <String, int>{};
+
+  /// Marks [filename] as reserved by an in-flight save so [pruneOrphans] will
+  /// not delete it before the owning database row commits. Ref-counted.
+  void reserveFilename(String filename) {
+    if (resolveFile(filename) == null) {
+      return;
+    }
+    _inFlightFinalFilenames[filename] =
+        (_inFlightFinalFilenames[filename] ?? 0) + 1;
+  }
+
+  /// Releases one reservation previously acquired via [reserveFilename].
+  void releaseFilename(String filename) {
+    final count = _inFlightFinalFilenames[filename];
+    if (count == null) {
+      return;
+    }
+    if (count <= 1) {
+      _inFlightFinalFilenames.remove(filename);
+    } else {
+      _inFlightFinalFilenames[filename] = count - 1;
+    }
+  }
 
   /// Resizes (if wider than 600px) and compresses [bytes] as a JPEG poster for
   /// [entryId], returning the relative filename (`<entryId>_poster.jpg`).
@@ -84,9 +108,11 @@ class PosterStorageService {
 
     var deletedCount = 0;
     await for (final entity in dir.list(recursive: false, followLinks: false)) {
+      final basename = p.basename(entity.path);
       if (entity is File &&
           !_inFlightTempPaths.contains(p.normalize(p.absolute(entity.path))) &&
-          !activeFilenames.contains(p.basename(entity.path))) {
+          !_inFlightFinalFilenames.containsKey(basename) &&
+          !activeFilenames.contains(basename)) {
         await entity.delete();
         deletedCount++;
       }

@@ -309,108 +309,124 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       String? backdropPath = _isEdit ? existing!.backdropPath : null;
       var galleryPosterFailed = false;
       var tmdbImageDownloadFailed = false;
-
-      if (snapPickedPosterBytes != null) {
-        try {
-          posterPath = await posterStorage.savePosterBytes(
-            entryId,
-            snapPickedPosterBytes,
-          );
-        } catch (_) {
-          galleryPosterFailed = true;
-        }
-      } else if (snapPosterRemoved) {
-        posterPath = null;
-      } else if (!_isEdit && prefill?.posterUrl != null) {
-        final bytes = await tmdbService.downloadImage(prefill!.posterUrl!);
-        if (bytes == null) {
-          tmdbImageDownloadFailed = true;
-          posterPath = null;
-        } else {
-          try {
-            posterPath = await posterStorage.savePosterBytes(entryId, bytes);
-          } catch (_) {
-            tmdbImageDownloadFailed = true;
-            posterPath = null;
-          }
-        }
+      final reservedFilenames = <String>[];
+      void reserve(String filename) {
+        posterStorage.reserveFilename(filename);
+        reservedFilenames.add(filename);
       }
 
-      if (!_isEdit && prefill?.backdropUrl != null) {
-        final bytes = await tmdbService.downloadImage(prefill!.backdropUrl!);
-        if (bytes == null) {
-          tmdbImageDownloadFailed = true;
-          backdropPath = null;
-        } else {
+      final MediaEntry saved;
+      final String? finalPosterPath;
+      try {
+        if (snapPickedPosterBytes != null) {
+          reserve('${entryId}_poster.jpg');
           try {
-            backdropPath = await posterStorage.saveBackdropBytes(
+            posterPath = await posterStorage.savePosterBytes(
               entryId,
-              bytes,
+              snapPickedPosterBytes,
             );
           } catch (_) {
+            galleryPosterFailed = true;
+          }
+        } else if (snapPosterRemoved) {
+          posterPath = null;
+        } else if (!_isEdit && prefill?.posterUrl != null) {
+          final bytes = await tmdbService.downloadImage(prefill!.posterUrl!);
+          if (bytes == null) {
+            tmdbImageDownloadFailed = true;
+            posterPath = null;
+          } else {
+            reserve('${entryId}_poster.jpg');
+            try {
+              posterPath = await posterStorage.savePosterBytes(entryId, bytes);
+            } catch (_) {
+              tmdbImageDownloadFailed = true;
+              posterPath = null;
+            }
+          }
+        }
+
+        if (!_isEdit && prefill?.backdropUrl != null) {
+          final bytes = await tmdbService.downloadImage(prefill!.backdropUrl!);
+          if (bytes == null) {
             tmdbImageDownloadFailed = true;
             backdropPath = null;
+          } else {
+            reserve('${entryId}_backdrop.jpg');
+            try {
+              backdropPath = await posterStorage.saveBackdropBytes(
+                entryId,
+                bytes,
+              );
+            } catch (_) {
+              tmdbImageDownloadFailed = true;
+              backdropPath = null;
+            }
           }
         }
-      }
 
-      final tagIds = <int>[];
-      for (final displayName in snapSelectedTagNames) {
-        final tag = await tagRepo.getOrCreateTag(displayName);
-        tagIds.add(tag.id);
-      }
+        final tagIds = <int>[];
+        for (final displayName in snapSelectedTagNames) {
+          final tag = await tagRepo.getOrCreateTag(displayName);
+          tagIds.add(tag.id);
+        }
 
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
 
-      MediaEntry? latest;
-      if (_isEdit) {
-        latest = await mediaRepo.getById(existing!.id);
-        if (latest == null) {
-          messenger?.hideCurrentSnackBar();
-          messenger?.showSnackBar(
-            SnackBar(content: Text(l10n.homeEmptyTitle)),
-          );
-          if (mounted) {
-            setState(() {
-              _isSaving = false;
-            });
-            Navigator.of(context).pop(null);
+        MediaEntry? latest;
+        if (_isEdit) {
+          latest = await mediaRepo.getById(existing!.id);
+          if (latest == null) {
+            messenger?.hideCurrentSnackBar();
+            messenger?.showSnackBar(
+              SnackBar(content: Text(l10n.homeEmptyTitle)),
+            );
+            if (mounted) {
+              setState(() {
+                _isSaving = false;
+              });
+              Navigator.of(context).pop(null);
+            }
+            return;
           }
-          return;
+        }
+
+        finalPosterPath =
+            _isEdit && snapPickedPosterBytes == null && !snapPosterRemoved
+            ? latest!.posterPath
+            : posterPath;
+
+        final entry = MediaEntry(
+          id: entryId,
+          tmdbId: _isEdit ? latest!.tmdbId : prefill?.tmdbId,
+          mediaType: snapMediaType,
+          title: snapTitle,
+          originalTitle: _isEdit
+              ? latest!.originalTitle
+              : prefill?.originalTitle,
+          releaseYear: snapYear,
+          runtimeMinutes: snapRuntime,
+          synopsis: snapSynopsis.isEmpty ? null : snapSynopsis,
+          posterPath: finalPosterPath,
+          backdropPath: _isEdit ? latest!.backdropPath : backdropPath,
+          tmdbRating: _isEdit ? latest!.tmdbRating : prefill?.tmdbRating,
+          userRating: snapUserRating,
+          watchStatus: snapWatchStatus,
+          isFavorite: _isEdit ? latest!.isFavorite : false,
+          watchedDate: snapWatchedDateIso,
+          notesDeltaJson: _isEdit ? latest!.notesDeltaJson : null,
+          notesPlainText: _isEdit ? latest!.notesPlainText : null,
+          notesUpdatedAt: _isEdit ? latest!.notesUpdatedAt : null,
+          createdAt: _isEdit ? latest!.createdAt : nowMs,
+          updatedAt: nowMs,
+        );
+
+        saved = await mediaRepo.upsertEntry(entry, tagIds: tagIds);
+      } finally {
+        for (final filename in reservedFilenames) {
+          posterStorage.releaseFilename(filename);
         }
       }
-
-      final finalPosterPath =
-          _isEdit && snapPickedPosterBytes == null && !snapPosterRemoved
-          ? latest!.posterPath
-          : posterPath;
-
-      final entry = MediaEntry(
-        id: entryId,
-        tmdbId: _isEdit ? latest!.tmdbId : prefill?.tmdbId,
-        mediaType: snapMediaType,
-        title: snapTitle,
-        originalTitle: _isEdit
-            ? latest!.originalTitle
-            : prefill?.originalTitle,
-        releaseYear: snapYear,
-        runtimeMinutes: snapRuntime,
-        synopsis: snapSynopsis.isEmpty ? null : snapSynopsis,
-        posterPath: finalPosterPath,
-        backdropPath: _isEdit ? latest!.backdropPath : backdropPath,
-        tmdbRating: _isEdit ? latest!.tmdbRating : prefill?.tmdbRating,
-        userRating: snapUserRating,
-        watchStatus: snapWatchStatus,
-        isFavorite: _isEdit ? latest!.isFavorite : false,
-        watchedDate: snapWatchedDateIso,
-        notesDeltaJson: _isEdit ? latest!.notesDeltaJson : null,
-        notesPlainText: _isEdit ? latest!.notesPlainText : null,
-        notesUpdatedAt: _isEdit ? latest!.notesUpdatedAt : null,
-        createdAt: _isEdit ? latest!.createdAt : nowMs,
-        updatedAt: nowMs,
-      );
-
-      final saved = await mediaRepo.upsertEntry(entry, tagIds: tagIds);
 
       // Best-effort cleanup of replaced or removed poster file after DB commit.
       if (oldPosterPath != null && oldPosterPath != finalPosterPath) {

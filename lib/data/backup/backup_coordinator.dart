@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
@@ -134,11 +136,16 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
   static int _tempCounter = 0;
 
   Future<bool>? _activeUpload;
+  Future<bool>? _activeSilentSignIn;
   DateTime? _lastUploadAt;
   String? _pendingAccountEmail;
   BackupInfo? _pendingRemoteBackup;
   Timer? _debounceTimer;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  int _mutationSeq = 0;
+  int _busyDepth = 0;
+  bool _needsRetryAfterBusy = false;
+  bool _needsSilentSignIn = false;
   bool _initialized = false;
   bool _disposed = false;
 
@@ -181,10 +188,14 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
           (result) => result != ConnectivityResult.none,
         );
         if (isOnline && !_disposed) {
+          _needsSilentSignIn = false;
           state = state.copyWith(needsReconnect: true, lastError: null);
+        } else {
+          _needsSilentSignIn = true;
         }
         return;
       }
+      _needsSilentSignIn = false;
       if (email != state.accountEmail) {
         await prefs.setString(prefAccountEmail, email);
       }
@@ -215,11 +226,13 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         unawaited(_tryAutoBackupNow());
       }
     } on AuthExpiredException {
+      _needsSilentSignIn = false;
       if (!_disposed) {
         state = state.copyWith(needsReconnect: true, lastError: null);
       }
     } catch (_) {
-      // Never block offline startup on silent sign-in failure.
+      // Never block offline startup on silent sign-in failure; retry later.
+      _needsSilentSignIn = true;
     }
   }
 
@@ -227,14 +240,14 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     if (_disposed || state.isBusy) {
       return DriveConnectOutcome.cancelled;
     }
-    state = state.copyWith(isBusy: true, lastError: null);
+    _enterBusy();
+    if (!_disposed) {
+      state = state.copyWith(lastError: null);
+    }
 
     try {
       final email = await cloudClient.signInInteractive();
       if (email == null) {
-        if (!_disposed) {
-          state = state.copyWith(isBusy: false);
-        }
         return DriveConnectOutcome.cancelled;
       }
 
@@ -248,6 +261,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       if (isSameExpiredAccount) {
         _pendingAccountEmail = null;
         _pendingRemoteBackup = null;
+        _needsSilentSignIn = false;
         await prefs.setString(prefAccountEmail, email);
         _ensureConnectivitySubscription();
         if (!_disposed) {
@@ -255,14 +269,13 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
             accountEmail: email,
             needsReconnect: false,
             lastRemoteBackup: remote,
-            isBusy: false,
             lastError: null,
           );
         }
         if (state.pendingBackup &&
             state.autoBackupEnabled &&
             !state.isAutoBackupDeferred) {
-          await _tryAutoBackupNow();
+          await _tryAutoBackupNow(alreadyHoldingBusy: true);
         }
         return DriveConnectOutcome.connectedAndUploaded;
       }
@@ -275,7 +288,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         _pendingAccountEmail = email;
         _pendingRemoteBackup = remote;
         if (!_disposed) {
-          state = state.copyWith(isBusy: false, lastError: null);
+          state = state.copyWith(lastError: null);
         }
         return DriveConnectOutcome.remoteAvailableForEmptyLocal;
       }
@@ -286,7 +299,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         _pendingAccountEmail = email;
         _pendingRemoteBackup = remote;
         if (!_disposed) {
-          state = state.copyWith(isBusy: false, lastError: null);
+          state = state.copyWith(lastError: null);
         }
         return DriveConnectOutcome.conflictNeedsChoice;
       }
@@ -294,6 +307,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       // No remote backup exists yet.
       _pendingAccountEmail = null;
       _pendingRemoteBackup = null;
+      _needsSilentSignIn = false;
       await _setAutoBackupDeferred(false);
       await prefs.setString(prefAccountEmail, email);
       _ensureConnectivitySubscription();
@@ -310,24 +324,22 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         await _uploadBackup();
       }
 
-      if (!_disposed) {
-        state = state.copyWith(isBusy: false);
-      }
       return DriveConnectOutcome.connectedAndUploaded;
     } on AuthExpiredException {
       if (!_disposed) {
         state = state.copyWith(
           needsReconnect: state.accountEmail != null,
-          isBusy: false,
           lastError: null,
         );
       }
       return DriveConnectOutcome.authFailed;
     } catch (e) {
       if (!_disposed) {
-        state = state.copyWith(isBusy: false, lastError: e.toString());
+        state = state.copyWith(lastError: e.toString());
       }
       return DriveConnectOutcome.authFailed;
+    } finally {
+      _exitBusy();
     }
   }
 
@@ -339,16 +351,17 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     final remote = _pendingRemoteBackup;
     _pendingAccountEmail = null;
     _pendingRemoteBackup = null;
+    _needsSilentSignIn = false;
     await _setAutoBackupDeferred(false);
 
     await prefs.setString(prefAccountEmail, email);
     _ensureConnectivitySubscription();
+    _enterBusy();
     if (!_disposed) {
       state = state.copyWith(
         accountEmail: email,
         needsReconnect: false,
         lastRemoteBackup: remote,
-        isBusy: true,
         lastError: null,
       );
     }
@@ -356,9 +369,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     try {
       return await _uploadBackup();
     } finally {
-      if (!_disposed) {
-        state = state.copyWith(isBusy: false);
-      }
+      _exitBusy();
     }
   }
 
@@ -370,19 +381,28 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     try {
       staged = await downloadAndStageDriveBackup();
       if (staged == null) {
+        if (_pendingAccountEmail != null) {
+          await cancelPendingConnect();
+        }
         return false;
       }
       await commitDriveRestore(staged);
       staged = null;
       return true;
     } on AuthExpiredException {
+      if (_pendingAccountEmail != null) {
+        await cancelPendingConnect();
+      }
       return false;
     } catch (e) {
       if (staged != null) {
         await archiveService.cleanupStaging(staged);
       }
+      if (_pendingAccountEmail != null) {
+        await cancelPendingConnect();
+      }
       if (!_disposed) {
-        state = state.copyWith(isBusy: false, lastError: e.toString());
+        state = state.copyWith(lastError: e.toString());
       }
       return false;
     }
@@ -405,6 +425,9 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     _pendingAccountEmail = null;
     _pendingRemoteBackup = null;
     _lastUploadAt = null;
+    _needsSilentSignIn = false;
+    _busyDepth = 0;
+    _needsRetryAfterBusy = false;
     await prefs.remove(prefAccountEmail);
     await prefs.remove(prefPendingBackup);
     await prefs.remove(prefAutoBackupDeferred);
@@ -432,14 +455,23 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       return false;
     }
     _debounceTimer?.cancel();
-    await _setAutoBackupDeferred(false);
-    state = state.copyWith(isBusy: true, lastError: null);
+    _enterBusy();
     try {
+      if (_needsSilentSignIn) {
+        final signedIn = await _ensureSilentSignInIfNeeded(
+          requireOnline: false,
+        );
+        if (!signedIn || _disposed || !state.isConnected) {
+          return false;
+        }
+      }
+      await _setAutoBackupDeferred(false);
+      if (!_disposed) {
+        state = state.copyWith(lastError: null);
+      }
       return await _uploadBackup();
     } finally {
-      if (!_disposed) {
-        state = state.copyWith(isBusy: false);
-      }
+      _exitBusy();
     }
   }
 
@@ -447,7 +479,10 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     if (_disposed || (!state.isConnected && _pendingAccountEmail == null)) {
       return null;
     }
-    state = state.copyWith(isBusy: true, lastError: null);
+    _enterBusy();
+    if (!_disposed) {
+      state = state.copyWith(lastError: null);
+    }
     final tempRoot = await _getTempDir();
     final tempZipPath = p.join(
       tempRoot.path,
@@ -459,9 +494,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       final fileId = remote?.fileId;
       if (remote == null || fileId == null || fileId.isEmpty) {
         if (!_disposed && _pendingRemoteBackup == null) {
-          state = state.copyWith(lastRemoteBackup: null, isBusy: false);
-        } else if (!_disposed) {
-          state = state.copyWith(isBusy: false);
+          state = state.copyWith(lastRemoteBackup: null);
         }
         return null;
       }
@@ -473,7 +506,6 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
           lastRemoteBackup: _pendingRemoteBackup == null
               ? remote
               : state.lastRemoteBackup,
-          isBusy: false,
         );
       }
       return staged;
@@ -481,18 +513,18 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       if (!_disposed) {
         state = state.copyWith(
           needsReconnect: state.accountEmail != null,
-          isBusy: false,
           lastError: null,
         );
       }
       rethrow;
     } catch (e) {
       if (!_disposed) {
-        state = state.copyWith(isBusy: false, lastError: e.toString());
+        state = state.copyWith(lastError: e.toString());
       }
       rethrow;
     } finally {
       await _deleteFileBestEffort(tempZipPath);
+      _exitBusy();
     }
   }
 
@@ -501,7 +533,10 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       await archiveService.cleanupStaging(staged);
       return;
     }
-    state = state.copyWith(isBusy: true, lastError: null);
+    _enterBusy();
+    if (!_disposed) {
+      state = state.copyWith(lastError: null);
+    }
     try {
       _debounceTimer?.cancel();
       final active = _activeUpload;
@@ -518,6 +553,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       if (pendingEmail != null) {
         _pendingAccountEmail = null;
         _pendingRemoteBackup = null;
+        _needsSilentSignIn = false;
         await prefs.setString(prefAccountEmail, pendingEmail);
         _ensureConnectivitySubscription();
         if (!_disposed) {
@@ -531,9 +567,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
 
       await _onDataRestored?.call();
     } finally {
-      if (!_disposed) {
-        state = state.copyWith(isBusy: false);
-      }
+      _exitBusy();
     }
   }
 
@@ -563,8 +597,9 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     bool uploadToDriveAfter = false,
   }) async {
     _debounceTimer?.cancel();
+    _enterBusy();
     if (!_disposed) {
-      state = state.copyWith(isBusy: true, lastError: null);
+      state = state.copyWith(lastError: null);
     }
     try {
       final active = _activeUpload;
@@ -580,13 +615,13 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       } else {
         // Suppress automatic Drive overwrite after local import until the user
         // explicitly taps Backup Now or confirms upload.
-        await _setAutoBackupDeferred(true);
+        if (state.accountEmail != null) {
+          await _setAutoBackupDeferred(true);
+        }
         await _setPendingBackup(false);
       }
     } finally {
-      if (!_disposed) {
-        state = state.copyWith(isBusy: false);
-      }
+      _exitBusy();
     }
   }
 
@@ -597,11 +632,158 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         state.isAutoBackupDeferred) {
       return;
     }
+    _mutationSeq++;
     unawaited(_setPendingBackup(true));
     _debounceTimer?.cancel();
+    _scheduleDebounce();
+  }
+
+  void _scheduleDebounce() {
     _debounceTimer = Timer(debounceDuration, () {
       unawaited(_tryAutoBackupNow());
     });
+  }
+
+  void _enterBusy() {
+    _busyDepth++;
+    if (!_disposed && !state.isBusy) {
+      state = state.copyWith(isBusy: true);
+    }
+  }
+
+  void _exitBusy() {
+    if (_busyDepth > 0) {
+      _busyDepth--;
+    }
+    if (_busyDepth == 0) {
+      if (!_disposed && state.isBusy) {
+        state = state.copyWith(isBusy: false);
+      }
+      if (_needsRetryAfterBusy) {
+        _needsRetryAfterBusy = false;
+        if (!_disposed &&
+            state.isConnected &&
+            state.autoBackupEnabled &&
+            state.pendingBackup &&
+            !state.isAutoBackupDeferred &&
+            !(_debounceTimer?.isActive ?? false)) {
+          _scheduleDebounce();
+        }
+      }
+    }
+  }
+
+  Future<bool> _ensureSilentSignInIfNeeded({
+    required bool requireOnline,
+    bool? knownOnline,
+  }) {
+    final existing = _activeSilentSignIn;
+    if (existing != null) {
+      return existing;
+    }
+    final future = _runSilentSignInIfNeeded(
+      requireOnline: requireOnline,
+      knownOnline: knownOnline,
+    );
+    _activeSilentSignIn = future;
+    future.whenComplete(() {
+      if (identical(_activeSilentSignIn, future)) {
+        _activeSilentSignIn = null;
+      }
+    });
+    return future;
+  }
+
+  Future<bool> _runSilentSignInIfNeeded({
+    required bool requireOnline,
+    bool? knownOnline,
+  }) async {
+    if (!_needsSilentSignIn || _disposed || state.accountEmail == null) {
+      return state.isConnected;
+    }
+    bool? resolvedOnline = knownOnline;
+    if (requireOnline && resolvedOnline == null) {
+      final connectivity = await _safeCheckConnectivity();
+      resolvedOnline = connectivity.any(
+        (result) => result != ConnectivityResult.none,
+      );
+      if (!resolvedOnline || _disposed || state.accountEmail == null) {
+        return false;
+      }
+    }
+    try {
+      final email = await cloudClient.signInSilently();
+      if (_disposed || state.accountEmail == null) {
+        return false;
+      }
+      if (email == null) {
+        final isOnline =
+            resolvedOnline ??
+            (await _safeCheckConnectivity()).any(
+              (result) => result != ConnectivityResult.none,
+            );
+        if (isOnline && !_disposed && state.accountEmail != null) {
+          _needsSilentSignIn = false;
+          state = state.copyWith(needsReconnect: true, lastError: null);
+        }
+        return false;
+      }
+      _needsSilentSignIn = false;
+      if (email != state.accountEmail) {
+        await prefs.setString(prefAccountEmail, email);
+      }
+      if (!_disposed && state.accountEmail != null) {
+        state = state.copyWith(
+          accountEmail: email,
+          needsReconnect: false,
+          lastError: null,
+        );
+      }
+      try {
+        final remote = await cloudClient.getLatestBackupInfo();
+        if (!_disposed && state.accountEmail != null) {
+          state = state.copyWith(lastRemoteBackup: remote);
+        }
+      } on AuthExpiredException {
+        if (!_disposed && state.accountEmail != null) {
+          state = state.copyWith(needsReconnect: true, lastError: null);
+        }
+        return false;
+      } catch (_) {
+        // Keep session active when metadata refresh fails transiently.
+      }
+      return true;
+    } on AuthExpiredException {
+      _needsSilentSignIn = false;
+      if (!_disposed && state.accountEmail != null) {
+        state = state.copyWith(needsReconnect: true, lastError: null);
+      }
+      return false;
+    } catch (_) {
+      // Keep _needsSilentSignIn = true to retry on next resume or reconnect.
+      return false;
+    }
+  }
+
+  Future<void> _resumeSilentSignInAndMaybeBackup(
+    List<ConnectivityResult> results,
+  ) async {
+    final ok = await _ensureSilentSignInIfNeeded(
+      requireOnline: false,
+      knownOnline: true,
+    );
+    if (!ok ||
+        _disposed ||
+        !state.isConnected ||
+        !state.autoBackupEnabled ||
+        !state.pendingBackup ||
+        state.isAutoBackupDeferred ||
+        state.isBusy) {
+      return;
+    }
+    if (_canUploadOn(results, wifiOnly: state.wifiOnly)) {
+      await _tryAutoBackupNow();
+    }
   }
 
   Future<void> onAppPaused() async {
@@ -621,12 +803,18 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
   }
 
   Future<void> onAppResumed() async {
-    if (_disposed ||
-        !state.isConnected ||
-        !state.autoBackupEnabled ||
+    if (_disposed || !state.isConnected || state.isBusy) {
+      return;
+    }
+    if (_needsSilentSignIn) {
+      final ok = await _ensureSilentSignInIfNeeded(requireOnline: true);
+      if (!ok || _disposed || state.isBusy) {
+        return;
+      }
+    }
+    if (!state.autoBackupEnabled ||
         !state.pendingBackup ||
-        state.isAutoBackupDeferred ||
-        state.isBusy) {
+        state.isAutoBackupDeferred) {
       return;
     }
     await _tryAutoBackupNow();
@@ -662,13 +850,13 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     }
   }
 
-  Future<void> _tryAutoBackupNow() async {
+  Future<void> _tryAutoBackupNow({bool alreadyHoldingBusy = false}) async {
     if (_disposed ||
         !state.isConnected ||
         !state.autoBackupEnabled ||
         !state.pendingBackup ||
         state.isAutoBackupDeferred ||
-        state.isBusy) {
+        (!alreadyHoldingBusy && state.isBusy)) {
       return;
     }
 
@@ -680,18 +868,24 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     }
 
     final connectivity = await _safeCheckConnectivity();
+    if (_disposed ||
+        !state.isConnected ||
+        !state.autoBackupEnabled ||
+        !state.pendingBackup ||
+        state.isAutoBackupDeferred ||
+        (!alreadyHoldingBusy && state.isBusy)) {
+      return;
+    }
     if (!_canUploadOn(connectivity, wifiOnly: state.wifiOnly)) {
       await _setPendingBackup(true);
       return;
     }
 
-    state = state.copyWith(isBusy: true);
+    _enterBusy();
     try {
       await _uploadBackup();
     } finally {
-      if (!_disposed) {
-        state = state.copyWith(isBusy: false);
-      }
+      _exitBusy();
     }
   }
 
@@ -711,6 +905,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
   }
 
   Future<bool> _runUploadBackup() async {
+    final seqAtStart = _mutationSeq;
     final tempRoot = await _getTempDir();
     final tempZipPath = p.join(
       tempRoot.path,
@@ -722,7 +917,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         outputPath: tempZipPath,
         appVersion: appVersion,
       );
-      final entryCount = await mediaRepository.countEntries();
+      final entryCount = await _readEntryCountFromZip(zipFile.path);
       final createdAtMs = _now().millisecondsSinceEpoch;
 
       await cloudClient.uploadBackupWithRotation(
@@ -750,14 +945,22 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         // Upload already succeeded; keep synthesized metadata.
       }
 
-      await prefs.setBool(prefPendingBackup, false);
+      final hasNewerMutations = _mutationSeq != seqAtStart;
+      await prefs.setBool(prefPendingBackup, hasNewerMutations);
       if (!_disposed) {
         state = state.copyWith(
           needsReconnect: false,
-          pendingBackup: false,
+          pendingBackup: hasNewerMutations,
           lastRemoteBackup: updatedRemote,
           lastError: null,
         );
+      }
+      if (hasNewerMutations &&
+          !_disposed &&
+          state.isConnected &&
+          state.autoBackupEnabled &&
+          !state.isAutoBackupDeferred) {
+        _needsRetryAfterBusy = true;
       }
       return true;
     } on AuthExpiredException {
@@ -795,12 +998,21 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     try {
       _connectivitySub = stream.listen(
         (results) {
-          if (_disposed ||
-              !state.isConnected ||
-              !state.autoBackupEnabled ||
+          if (_disposed || !state.isConnected || state.isBusy) {
+            return;
+          }
+          final isOnline = results.any(
+            (result) => result != ConnectivityResult.none,
+          );
+          if (_needsSilentSignIn) {
+            if (isOnline) {
+              unawaited(_resumeSilentSignInAndMaybeBackup(results));
+            }
+            return;
+          }
+          if (!state.autoBackupEnabled ||
               !state.pendingBackup ||
-              state.isAutoBackupDeferred ||
-              state.isBusy) {
+              state.isAutoBackupDeferred) {
             return;
           }
           if (_canUploadOn(results, wifiOnly: state.wifiOnly)) {
@@ -834,7 +1046,37 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     try {
       return await _checkConnectivity();
     } catch (_) {
-      return const <ConnectivityResult>[ConnectivityResult.wifi];
+      return const <ConnectivityResult>[ConnectivityResult.none];
+    }
+  }
+
+  static Future<int> _readEntryCountFromZip(String zipPath) async {
+    final input = InputFileStream(zipPath);
+    try {
+      final archive = ZipDecoder().decodeStream(
+        input,
+        verify: false,
+        throwOnError: true,
+      );
+      final manifestEntry = archive.findFile('manifest.json');
+      if (manifestEntry == null) {
+        throw const FormatException(
+          'Built backup archive is missing manifest.json.',
+        );
+      }
+      final bytes = manifestEntry.readBytes();
+      if (bytes == null) {
+        throw const FormatException(
+          'Could not read manifest.json from built backup archive.',
+        );
+      }
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('manifest.json must be a JSON object.');
+      }
+      return BackupManifest.fromJson(decoded).entryCount;
+    } finally {
+      await input.close();
     }
   }
 

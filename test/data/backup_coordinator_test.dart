@@ -36,9 +36,12 @@ class _FakeCloudBackupClient implements CloudBackupClient {
   bool throwAuthExpiredOnSilent = false;
   bool throwAuthExpiredOnUpload = false;
   bool throwAuthExpiredOnGetLatest = false;
+  bool throwOnDownload = false;
   BackupInfo? remoteLatest;
   File? downloadableZip;
+  Future<void> Function(int uploadNumber, int entryCount)? onUpload;
 
+  int signInSilentlyCalls = 0;
   int signOutCalls = 0;
   int uploadCalls = 0;
   int downloadCalls = 0;
@@ -51,6 +54,7 @@ class _FakeCloudBackupClient implements CloudBackupClient {
 
   @override
   Future<String?> signInSilently() async {
+    signInSilentlyCalls++;
     if (throwAuthExpiredOnSilent) {
       throw const AuthExpiredException('Silent session expired');
     }
@@ -80,6 +84,9 @@ class _FakeCloudBackupClient implements CloudBackupClient {
       throw const AuthExpiredException('Upload rejected (401)');
     }
     uploadCalls++;
+    if (onUpload != null) {
+      await onUpload!(uploadCalls, entryCount);
+    }
     lastUploadedEntryCount = entryCount;
     lastUploadedCreatedAtMs = createdAtMs;
     remoteLatest = BackupInfo(
@@ -94,6 +101,9 @@ class _FakeCloudBackupClient implements CloudBackupClient {
   Future<File> downloadBackup(String fileId, String destinationPath) async {
     downloadCalls++;
     lastDownloadedFileId = fileId;
+    if (throwOnDownload) {
+      throw const SocketException('Download failed');
+    }
     final src = downloadableZip;
     if (src == null) {
       throw StateError('No downloadable zip configured.');
@@ -124,6 +134,8 @@ void main() {
   BackupCoordinator createCoordinator({
     Duration debounceDuration = const Duration(milliseconds: 40),
     Duration minUploadInterval = const Duration(minutes: 5),
+    Future<List<ConnectivityResult>> Function()? checkConnectivity,
+    Future<void> Function()? onDataRestored,
   }) {
     return BackupCoordinator(
       cloudClient: fakeCloud,
@@ -131,12 +143,15 @@ void main() {
       mediaRepository: mediaRepo,
       prefs: prefs,
       now: () => fakeNow,
-      checkConnectivity: () async => connectivityResults,
+      checkConnectivity: checkConnectivity ?? () async => connectivityResults,
       connectivityStream: connectivityController.stream,
       debounceDuration: debounceDuration,
       minUploadInterval: minUploadInterval,
       onDataRestored: () async {
         restoredCallbackCalls++;
+        if (onDataRestored != null) {
+          await onDataRestored();
+        }
       },
       getTempDir: () async => cacheDir,
       getAppVersion: () async => '1.0.0',
@@ -675,6 +690,412 @@ void main() {
       expect(fakeCloud.uploadCalls, 2);
       expect(coordinator.state.pendingBackup, isFalse);
       expect(prefs.getBool('drive_pending_backup'), isFalse);
+    },
+  );
+
+  test(
+    'edit_mid_upload_keeps_pendingBackup_uses_manifest_count_and_triggers_second_upload',
+    () async {
+      await mediaRepo.upsertEntry(_makeEntry(id: 'm-1', title: 'First'));
+      final firstUploadStarted = Completer<void>();
+      final releaseFirstUpload = Completer<void>();
+
+      fakeCloud.onUpload = (uploadNumber, entryCount) async {
+        if (uploadNumber == 1) {
+          firstUploadStarted.complete();
+          await releaseFirstUpload.future;
+        }
+      };
+
+      final coordinator = createCoordinator(
+        debounceDuration: const Duration(milliseconds: 30),
+        minUploadInterval: Duration.zero,
+      );
+      addTearDown(coordinator.dispose);
+
+      final connectFuture = coordinator.connectAccount();
+      await firstUploadStarted.future;
+
+      // Insert a second entry while upload #1 is already in flight and mark dirty.
+      await mediaRepo.upsertEntry(_makeEntry(id: 'm-2', title: 'Second'));
+      coordinator.notifyDataChanged();
+
+      // Let the mid-upload debounce fire while upload #1 is still busy.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      releaseFirstUpload.complete();
+      final outcome = await connectFuture;
+      expect(outcome, DriveConnectOutcome.connectedAndUploaded);
+
+      // Upload #1 must report the manifest's snapshot count (1), NOT live DB (2),
+      // and pendingBackup must remain true so upload #2 captures the edit.
+      expect(fakeCloud.lastUploadedEntryCount, 1);
+      expect(coordinator.state.pendingBackup, isTrue);
+      expect(prefs.getBool('drive_pending_backup'), isTrue);
+
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (fakeCloud.uploadCalls >= 2 && !coordinator.state.isBusy) {
+          break;
+        }
+      }
+
+      expect(fakeCloud.uploadCalls, 2);
+      expect(fakeCloud.lastUploadedEntryCount, 2);
+      expect(coordinator.state.pendingBackup, isFalse);
+      expect(prefs.getBool('drive_pending_backup'), isFalse);
+    },
+  );
+
+  test(
+    'restoreFromLocalZip_during_auto_backup_connectivity_wait_does_not_overwrite_drive_or_drop_isBusy_early',
+    () async {
+      // Build a valid local backup zip to import.
+      final srcDir = Directory(p.join(tempDir.path, 'race_import_src'));
+      final srcDbHelper = DatabaseHelper(
+        dbPath: p.join(srcDir.path, 'scenema.db'),
+        databaseFactory: databaseFactoryFfi,
+      );
+      final srcRepo = MediaRepository(srcDbHelper);
+      final srcPosters = PosterStorageService(
+        postersDirPath: p.join(srcDir.path, 'posters'),
+      );
+      final srcService = BackupArchiveService(
+        databaseHelper: srcDbHelper,
+        mediaRepository: srcRepo,
+        posterStorageService: srcPosters,
+        getTempDir: () async => cacheDir,
+        validationDatabaseFactory: databaseFactoryFfi,
+      );
+      await srcRepo.upsertEntry(_makeEntry(id: 'imp-r', title: 'Imported'));
+      final zipPath = p.join(tempDir.path, 'race_import.zip');
+      await srcService.buildBackupZip(outputPath: zipPath, appVersion: '1.0.0');
+      await srcDbHelper.close();
+
+      await mediaRepo.upsertEntry(_makeEntry(id: 'orig-r', title: 'Original'));
+      final connectivityGate = Completer<List<ConnectivityResult>>();
+      final connectivityEntered = Completer<void>();
+      final restorePause = Completer<void>();
+      final restoreStarted = Completer<void>();
+      var interceptConnectivity = false;
+      var onRestoreHook = () async {
+        if (!restoreStarted.isCompleted) {
+          restoreStarted.complete();
+        }
+        await restorePause.future;
+      };
+
+      final coordinator = createCoordinator(
+        debounceDuration: const Duration(milliseconds: 20),
+        minUploadInterval: Duration.zero,
+        checkConnectivity: () async {
+          if (interceptConnectivity) {
+            if (!connectivityEntered.isCompleted) {
+              connectivityEntered.complete();
+            }
+            return connectivityGate.future;
+          }
+          return connectivityResults;
+        },
+        onDataRestored: () => onRestoreHook(),
+      );
+      addTearDown(coordinator.dispose);
+
+      await coordinator.connectAccount();
+      expect(fakeCloud.uploadCalls, 1);
+
+      // Start an auto-backup that blocks inside checkConnectivity().
+      interceptConnectivity = true;
+      coordinator.notifyDataChanged();
+      await connectivityEntered.future;
+
+      final staged = await archiveService.stageAndValidateZip(zipPath);
+      final restoreFuture = coordinator.restoreFromLocalZip(staged);
+      await restoreStarted.future;
+      expect(coordinator.state.isBusy, isTrue);
+
+      // Connectivity returns mid-restore: auto-backup must abort on re-check.
+      connectivityGate.complete(const <ConnectivityResult>[
+        ConnectivityResult.wifi,
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      expect(coordinator.state.isBusy, isTrue);
+      expect(fakeCloud.uploadCalls, 1);
+
+      restorePause.complete();
+      await restoreFuture;
+
+      expect(coordinator.state.isBusy, isFalse);
+      expect(fakeCloud.uploadCalls, 1);
+      expect((await mediaRepo.getById('imp-r'))?.title, 'Imported');
+      expect(coordinator.state.isAutoBackupDeferred, isTrue);
+      expect(coordinator.state.pendingBackup, isFalse);
+
+      // Also verify overlapping in-flight upload + restore keeps isBusy true
+      // until the outer restore finishes.
+      interceptConnectivity = false;
+      final uploadGate = Completer<void>();
+      final uploadEntered = Completer<void>();
+      final restoreGate2 = Completer<void>();
+      final restoreStarted2 = Completer<void>();
+      onRestoreHook = () async {
+        if (!restoreStarted2.isCompleted) {
+          restoreStarted2.complete();
+        }
+        await restoreGate2.future;
+      };
+      fakeCloud.onUpload = (uploadNumber, _) async {
+        if (uploadNumber == 2) {
+          uploadEntered.complete();
+          await uploadGate.future;
+        }
+      };
+
+      final staged2 = await archiveService.stageAndValidateZip(zipPath);
+      final backupFuture = coordinator.backupNow();
+      await uploadEntered.future;
+      final restoreFuture2 = coordinator.restoreFromLocalZip(staged2);
+      uploadGate.complete();
+      await backupFuture;
+      await restoreStarted2.future;
+      expect(coordinator.state.isBusy, isTrue);
+      restoreGate2.complete();
+      await restoreFuture2;
+      expect(coordinator.state.isBusy, isFalse);
+      expect(fakeCloud.uploadCalls, 2);
+    },
+  );
+
+  test(
+    'offline_cold_start_retries_signInSilently_on_resume_and_connectivity_regain_without_false_needsReconnect',
+    () async {
+      await mediaRepo.upsertEntry(_makeEntry(id: 'off-1', title: 'Solaris'));
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'drive_account_email': 'safin@example.com',
+        'drive_pending_backup': true,
+      });
+      prefs = await SharedPreferences.getInstance();
+
+      // Case 1: Retry via onAppResumed().
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.none];
+      fakeCloud.silentEmail = null;
+      final coordResume = createCoordinator(minUploadInterval: Duration.zero);
+      addTearDown(coordResume.dispose);
+
+      await coordResume.init();
+      expect(fakeCloud.signInSilentlyCalls, 1);
+      expect(coordResume.state.needsReconnect, isFalse);
+      expect(coordResume.state.pendingBackup, isTrue);
+
+      // Still offline on resume -> no extra sign-in attempt or false banner.
+      await coordResume.onAppResumed();
+      expect(fakeCloud.signInSilentlyCalls, 1);
+      expect(coordResume.state.needsReconnect, isFalse);
+
+      // Back online on resume -> retries silent sign-in and uploads pending.
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.wifi];
+      fakeCloud.silentEmail = 'safin@example.com';
+      await coordResume.onAppResumed();
+      expect(fakeCloud.signInSilentlyCalls, 2);
+      expect(coordResume.state.needsReconnect, isFalse);
+      expect(fakeCloud.uploadCalls, 1);
+      expect(coordResume.state.pendingBackup, isFalse);
+
+      // Case 2: Retry via connectivity regain stream event.
+      await prefs.setBool('drive_pending_backup', true);
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.none];
+      fakeCloud.silentEmail = null;
+      fakeCloud.signInSilentlyCalls = 0;
+      fakeCloud.uploadCalls = 0;
+
+      final coordConn = createCoordinator(minUploadInterval: Duration.zero);
+      addTearDown(coordConn.dispose);
+      await coordConn.init();
+      expect(fakeCloud.signInSilentlyCalls, 1);
+      expect(coordConn.state.needsReconnect, isFalse);
+
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.wifi];
+      fakeCloud.silentEmail = 'safin@example.com';
+      connectivityController.add(const <ConnectivityResult>[
+        ConnectivityResult.wifi,
+      ]);
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (fakeCloud.uploadCalls >= 1 && !coordConn.state.isBusy) {
+          break;
+        }
+      }
+      expect(fakeCloud.signInSilentlyCalls, 2);
+      expect(coordConn.state.needsReconnect, isFalse);
+      expect(fakeCloud.uploadCalls, 1);
+      expect(coordConn.state.pendingBackup, isFalse);
+
+      // Case 3: Online resume with silent sign-in returning null sets needsReconnect.
+      await prefs.setBool('drive_pending_backup', true);
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.none];
+      fakeCloud.silentEmail = null;
+      fakeCloud.signInSilentlyCalls = 0;
+      final coordNullOnline = createCoordinator(
+        minUploadInterval: Duration.zero,
+      );
+      addTearDown(coordNullOnline.dispose);
+      await coordNullOnline.init();
+      expect(coordNullOnline.state.needsReconnect, isFalse);
+
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.wifi];
+      await coordNullOnline.onAppResumed();
+      expect(fakeCloud.signInSilentlyCalls, 2);
+      expect(coordNullOnline.state.needsReconnect, isTrue);
+
+      // Case 4: Connectivity plugin throwing fails closed (no false reconnect
+      // and no cellular upload).
+      await prefs.setBool('drive_pending_backup', true);
+      fakeCloud.silentEmail = null;
+      fakeCloud.signInSilentlyCalls = 0;
+      fakeCloud.uploadCalls = 0;
+      final coordErr = createCoordinator(
+        minUploadInterval: Duration.zero,
+        checkConnectivity: () async => throw StateError('plugin failed'),
+      );
+      addTearDown(coordErr.dispose);
+      await coordErr.init();
+      expect(coordErr.state.needsReconnect, isFalse);
+      expect(fakeCloud.uploadCalls, 0);
+    },
+  );
+
+  test(
+    'resolveConflictUseDrive_restores_and_persists_account_and_failure_cleans_up_pending_connect',
+    () async {
+      // Build a Drive backup zip containing drive-1.
+      final srcDir = Directory(p.join(tempDir.path, 'drive_conflict_src'));
+      final srcDbHelper = DatabaseHelper(
+        dbPath: p.join(srcDir.path, 'scenema.db'),
+        databaseFactory: databaseFactoryFfi,
+      );
+      final srcRepo = MediaRepository(srcDbHelper);
+      final srcPosters = PosterStorageService(
+        postersDirPath: p.join(srcDir.path, 'posters'),
+      );
+      final srcService = BackupArchiveService(
+        databaseHelper: srcDbHelper,
+        mediaRepository: srcRepo,
+        posterStorageService: srcPosters,
+        getTempDir: () async => cacheDir,
+        validationDatabaseFactory: databaseFactoryFfi,
+      );
+      await srcRepo.upsertEntry(
+        _makeEntry(id: 'drive-1', title: 'Dune Messiah'),
+      );
+      final driveZipPath = p.join(tempDir.path, 'drive_conflict.zip');
+      final driveZip = await srcService.buildBackupZip(
+        outputPath: driveZipPath,
+        appVersion: '1.0.0',
+      );
+      await srcDbHelper.close();
+
+      await mediaRepo.upsertEntry(
+        _makeEntry(id: 'local-1', title: 'Local Draft'),
+      );
+      fakeCloud.remoteLatest = const BackupInfo(
+        fileId: 'remote-conflict',
+        createdAtMs: 1766300000000,
+        entryCount: 1,
+      );
+      fakeCloud.downloadableZip = driveZip;
+
+      final coordinator = createCoordinator();
+      addTearDown(coordinator.dispose);
+
+      // Part A: Failure on pending connect cleans up via cancelPendingConnect().
+      fakeCloud.throwOnDownload = true;
+      final failConnect = await coordinator.connectAccount();
+      expect(failConnect, DriveConnectOutcome.conflictNeedsChoice);
+      final failResult = await coordinator.resolveConflictUseDrive();
+      expect(failResult, isFalse);
+      expect(fakeCloud.signOutCalls, 1);
+      expect(coordinator.pendingRemoteBackup, isNull);
+      expect(coordinator.state.accountEmail, isNull);
+      expect(prefs.getString('drive_account_email'), isNull);
+      expect((await mediaRepo.getById('local-1'))?.title, 'Local Draft');
+
+      // Part B: Success restores Drive backup, persists account, clears pending.
+      fakeCloud.throwOnDownload = false;
+      final okConnect = await coordinator.connectAccount();
+      expect(okConnect, DriveConnectOutcome.conflictNeedsChoice);
+      final okResult = await coordinator.resolveConflictUseDrive();
+      expect(okResult, isTrue);
+      expect(fakeCloud.uploadCalls, 0);
+      expect((await mediaRepo.getById('drive-1'))?.title, 'Dune Messiah');
+      expect(await mediaRepo.getById('local-1'), isNull);
+      expect(coordinator.state.accountEmail, 'safin@example.com');
+      expect(prefs.getString('drive_account_email'), 'safin@example.com');
+      expect(coordinator.pendingRemoteBackup, isNull);
+      expect(coordinator.state.pendingBackup, isFalse);
+      expect(restoredCallbackCalls, 1);
+    },
+  );
+
+  test(
+    'connectivity_regain_retries_pendingBackup_and_setWifiOnly_false_allows_mobile_upload',
+    () async {
+      await mediaRepo.upsertEntry(_makeEntry(id: 'net-1', title: 'Heat'));
+      final coordinator = createCoordinator(
+        debounceDuration: const Duration(milliseconds: 30),
+        minUploadInterval: const Duration(minutes: 5),
+      );
+      addTearDown(coordinator.dispose);
+
+      await coordinator.connectAccount();
+      expect(fakeCloud.uploadCalls, 1);
+
+      // Mobile data with wifiOnly == true keeps pendingBackup true.
+      fakeNow = fakeNow.add(const Duration(minutes: 6));
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.mobile];
+      coordinator.notifyDataChanged();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(fakeCloud.uploadCalls, 1);
+      expect(coordinator.state.pendingBackup, isTrue);
+
+      // Connectivity mobile event while wifiOnly == true still skips upload.
+      connectivityController.add(const <ConnectivityResult>[
+        ConnectivityResult.mobile,
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(fakeCloud.uploadCalls, 1);
+
+      // Disabling wifiOnly immediately retries and uploads over mobile data.
+      await coordinator.setWifiOnly(false);
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (fakeCloud.uploadCalls >= 2 && !coordinator.state.isBusy) {
+          break;
+        }
+      }
+      expect(fakeCloud.uploadCalls, 2);
+      expect(coordinator.state.pendingBackup, isFalse);
+
+      // Offline edit stays pending, then mobile regain triggers retry.
+      fakeNow = fakeNow.add(const Duration(minutes: 6));
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.none];
+      coordinator.notifyDataChanged();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(fakeCloud.uploadCalls, 2);
+      expect(coordinator.state.pendingBackup, isTrue);
+
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.mobile];
+      connectivityController.add(const <ConnectivityResult>[
+        ConnectivityResult.mobile,
+      ]);
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        if (fakeCloud.uploadCalls >= 3 && !coordinator.state.isBusy) {
+          break;
+        }
+      }
+      expect(fakeCloud.uploadCalls, 3);
+      expect(coordinator.state.pendingBackup, isFalse);
     },
   );
 }

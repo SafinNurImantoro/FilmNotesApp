@@ -32,9 +32,14 @@ class GoogleDriveBackupService implements CloudBackupClient {
       await _initFuture;
       return true;
     } on MissingPluginException {
+      _initFuture = null;
       return false;
     } on PlatformException {
+      _initFuture = null;
       return false;
+    } catch (_) {
+      _initFuture = null;
+      rethrow;
     }
   }
 
