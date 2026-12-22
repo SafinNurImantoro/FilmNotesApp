@@ -387,22 +387,22 @@ e:\Ngulik\FilmNotesApp\
   - `class TmdbDetails { final int tmdbId; final MediaType mediaType; final String title; final String? originalTitle; final int? releaseYear; final int? runtimeMinutes; final String? synopsis; final double? tmdbRating; final String? posterUrl; final String? backdropUrl; final List<String> canonicalTags; }`
   - `class TmdbService { TmdbService({required String apiKey, http.Client? client}); Future<List<TmdbSearchItem>> searchMulti(String query, {required String localeCode}); Future<TmdbDetails> fetchDetails(int tmdbId, MediaType type, {required String localeCode}); Future<Uint8List?> downloadImage(String url); }`
 
-- [ ] **Step 1: Write failing unit tests in `test/data/tmdb/tmdb_service_test.dart`** (mock `http.Client`)
+- [x] **Step 1: Write failing unit tests in `test/data/tmdb/tmdb_service_test.dart`** (mock `http.Client`)
   - `genre_map_converts_numeric_ids_to_canonical_english_and_auto_tags_kdrama_anime`: verifies `28 → Action`, `878 → Sci-Fi`, `10765 → Sci-Fi`, `tv` + `originCountries: ['KR']` adds `K-Drama`, `Animation (16)` + `['JP']` adds `Anime`, and deduplicates (**Review Focus #5**).
   - `searchMulti_filters_out_person_and_keeps_movie_and_tv`: returns only `MediaType.movie` and `MediaType.series`.
   - `fetchDetails_requests_id_ID_and_falls_back_to_en_US_when_overview_empty`: verifies second request fetches `language=en-US` and populates `synopsis` while keeping numeric `genre_id` canonical tags.
   - `downloadImage_returns_null_on_network_error_without_throwing`.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/data/tmdb/tmdb_service_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `tmdb_genre_map.dart`, `tmdb_models.dart`, and `tmdb_service.dart`**
+- [x] **Step 3: Implement `tmdb_genre_map.dart`, `tmdb_models.dart`, and `tmdb_service.dart`**
   - Map all standard TMDB movie & TV numeric genre IDs (`28`, `12`, `16`, `35`, `80`, `99`, `18`, `10751`, `14`, `36`, `27`, `10402`, `9648`, `10749`, `878`, `10770`, `53`, `10752`, `37`, `10759`, `10762`, `10763`, `10764`, `10765`, `10766`, `10767`, `10768`).
   - Use `w500` for poster URL and `w780` for backdrop URL (`https://image.tmdb.org/t/p/...`).
   - Map app locale `'id'` → `'id-ID'`, else `'en-US'`.
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/data/tmdb/tmdb_service_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/data/tmdb/ test/data/tmdb/tmdb_service_test.dart`
   - `git commit -m "feat: add TMDB service with numeric genre mapping and overview fallback"`
 
@@ -421,21 +421,21 @@ e:\Ngulik\FilmNotesApp\
   - `TmdbSearchScreen` — 400ms debounced TMDB search, duplicate badge (`"Sudah ada di koleksi"`) with direct jump to `DetailScreen`, graceful offline / missing API key banner, always-visible **"Tambah Manual"** action.
   - `EntryFormScreen({MediaEntry? existingEntry, TmdbDetails? prefillTmdb})` — Create/Edit form with only **Title** required, gallery poster picker, status, rating (`0.5–10.0`), watched date, year, runtime, multi-select tags + inline create new tag, synopsis.
 
-- [ ] **Step 1: Write failing widget tests in `test/features/entry_form/entry_form_test.dart`**
+- [x] **Step 1: Write failing widget tests in `test/features/entry_form/entry_form_test.dart`**
   - `manual_form_saves_with_title_only_and_rejects_empty_title`.
   - `prefill_from_tmdb_saves_entry_even_when_image_download_fails`: fake `TmdbService.downloadImage` returns `null` → entry is still saved with metadata and `posterPath == null` (**Review Focus #4**).
   - `tmdb_search_shows_duplicate_badge_for_existing_tmdb_id_and_offers_manual_button`.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   - Run: `flutter test test/features/entry_form/entry_form_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `TmdbSearchScreen`, `EntryFormScreen`, and wire navigation from Home/Detail**
+- [x] **Step 3: Implement `TmdbSearchScreen`, `EntryFormScreen`, and wire navigation from Home/Detail**
   - Map `TmdbDetails.canonicalTags` via `tagRepository.getOrCreateTag` inside the save flow.
   - Download poster/backdrop bytes asynchronously when saving from TMDB; swallow download/processing errors silently with a non-blocking snackbar so metadata is never lost.
   - Bump `dataVersionProvider` after every create/edit so Home & Stats refresh immediately.
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/features/entry_form/entry_form_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/features/entry_form/ lib/core/providers/app_providers.dart lib/features/home/home_screen.dart lib/features/detail/detail_screen.dart test/features/entry_form/entry_form_test.dart`
   - `git commit -m "feat: add hybrid TMDB search and manual entry/edit form"`
 
