@@ -278,107 +278,121 @@ class BackupArchiveService {
   }
 
   Future<void> commitStagedRestore(StagedBackup staged) async {
-    final stagedDbFile = File(staged.dbFilePath);
-    if (!await stagedDbFile.exists()) {
-      throw RestoreException(
-        RestoreFailureReason.ioFailure,
-        'Staged database file is missing: ${staged.dbFilePath}',
-      );
-    }
-
-    final tempRoot = await _getTempDir();
-    final rollbackDir = Directory(
-      p.join(tempRoot.path, 'rollback_backup_${_nextNonce()}'),
-    );
-    await rollbackDir.create(recursive: true);
-
-    final liveDbPath = databaseHelper.dbPath;
-    final livePostersPath = posterStorageService.postersDirPath;
-    final rollbackDbPath = p.join(rollbackDir.path, _dbFilename);
-    final rollbackPostersPath = p.join(rollbackDir.path, 'posters');
-
-    var enteredSwap = false;
-    var liveDbMoved = false;
-    var livePostersMoved = false;
-    final movedSidecars = <String>[];
-
     try {
-      await databaseHelper.close();
-      enteredSwap = true;
-
-      if (await File(liveDbPath).exists()) {
-        await _movePath(liveDbPath, rollbackDbPath);
-        liveDbMoved = true;
+      final stagedDbFile = File(staged.dbFilePath);
+      if (!await stagedDbFile.exists()) {
+        throw RestoreException(
+          RestoreFailureReason.ioFailure,
+          'Staged database file is missing: ${staged.dbFilePath}',
+        );
       }
 
-      for (final suffix in _sqliteSidecars) {
-        final sidecarPath = '$liveDbPath$suffix';
-        if (await File(sidecarPath).exists()) {
-          await _movePath(sidecarPath, '$rollbackDbPath$suffix');
-          movedSidecars.add(suffix);
-        }
-      }
-
-      if (await Directory(livePostersPath).exists()) {
-        await _movePath(livePostersPath, rollbackPostersPath);
-        livePostersMoved = true;
-      }
-
-      await File(liveDbPath).parent.create(recursive: true);
-      await _movePath(staged.dbFilePath, liveDbPath);
-
-      if (await Directory(staged.postersDirPath).exists()) {
-        await _movePath(staged.postersDirPath, livePostersPath);
-      } else {
-        await Directory(livePostersPath).create(recursive: true);
-      }
-
-      await databaseHelper.reopen();
-      final db = await databaseHelper.database;
-      await db.rawQuery('SELECT COUNT(*) FROM media_entries');
-    } catch (e) {
-      var rollbackSucceeded = true;
-      if (enteredSwap) {
-        try {
-          await databaseHelper.close();
-        } catch (_) {}
-
-        try {
-          await _deleteFileIfExists(liveDbPath);
-          for (final suffix in _sqliteSidecars) {
-            await _deleteFileIfExists('$liveDbPath$suffix');
-          }
-          await _deleteDirectoryIfExists(livePostersPath);
-
-          if (liveDbMoved && await File(rollbackDbPath).exists()) {
-            await defaultMovePath(rollbackDbPath, liveDbPath);
-          }
-          for (final suffix in movedSidecars) {
-            final savedSidecar = '$rollbackDbPath$suffix';
-            if (await File(savedSidecar).exists()) {
-              await defaultMovePath(savedSidecar, '$liveDbPath$suffix');
-            }
-          }
-          if (livePostersMoved && await Directory(rollbackPostersPath).exists()) {
-            await defaultMovePath(rollbackPostersPath, livePostersPath);
-          }
-          await databaseHelper.reopen();
-        } catch (_) {
-          rollbackSucceeded = false;
-        }
-      }
-
-      if (rollbackSucceeded) {
-        await _deleteDirectoryIfExists(rollbackDir.path);
-      }
-      throw RestoreException(
-        RestoreFailureReason.ioFailure,
-        'Failed to restore backup archive: $e',
+      final tempRoot = await _getTempDir();
+      final rollbackDir = Directory(
+        p.join(tempRoot.path, 'rollback_backup_${_nextNonce()}'),
       );
-    }
+      await rollbackDir.create(recursive: true);
 
-    await _deleteDirectoryIfExists(rollbackDir.path);
-    await cleanupStaging(staged);
+      final liveDbPath = databaseHelper.dbPath;
+      final livePostersPath = posterStorageService.postersDirPath;
+      final rollbackDbPath = p.join(rollbackDir.path, _dbFilename);
+      final rollbackPostersPath = p.join(rollbackDir.path, 'posters');
+
+      var enteredSwap = false;
+      var liveDbMoved = false;
+      var livePostersMoved = false;
+      var stagedDbTouched = false;
+      var stagedPostersTouched = false;
+      final movedSidecars = <String>[];
+
+      try {
+        await databaseHelper.close();
+        enteredSwap = true;
+
+        if (await File(liveDbPath).exists()) {
+          await _movePath(liveDbPath, rollbackDbPath);
+          liveDbMoved = true;
+        }
+
+        for (final suffix in _sqliteSidecars) {
+          final sidecarPath = '$liveDbPath$suffix';
+          if (await File(sidecarPath).exists()) {
+            await _movePath(sidecarPath, '$rollbackDbPath$suffix');
+            movedSidecars.add(suffix);
+          }
+        }
+
+        if (await Directory(livePostersPath).exists()) {
+          await _movePath(livePostersPath, rollbackPostersPath);
+          livePostersMoved = true;
+        }
+
+        await File(liveDbPath).parent.create(recursive: true);
+        stagedDbTouched = true;
+        await _movePath(staged.dbFilePath, liveDbPath);
+
+        if (await Directory(staged.postersDirPath).exists()) {
+          stagedPostersTouched = true;
+          await _movePath(staged.postersDirPath, livePostersPath);
+        } else {
+          stagedPostersTouched = true;
+          await Directory(livePostersPath).create(recursive: true);
+        }
+
+        await databaseHelper.reopen();
+        final db = await databaseHelper.database;
+        await db.rawQuery('SELECT COUNT(*) FROM media_entries');
+      } catch (e) {
+        var rollbackSucceeded = true;
+        if (enteredSwap) {
+          try {
+            await databaseHelper.close();
+          } catch (_) {}
+
+          try {
+            if (liveDbMoved || stagedDbTouched) {
+              await _deleteFileStrict(liveDbPath);
+            }
+            for (final suffix in _sqliteSidecars) {
+              if (stagedDbTouched || movedSidecars.contains(suffix)) {
+                await _deleteFileStrict('$liveDbPath$suffix');
+              }
+            }
+            if (livePostersMoved || stagedPostersTouched) {
+              await _deleteDirectoryStrict(livePostersPath);
+            }
+
+            if (liveDbMoved) {
+              await defaultMovePath(rollbackDbPath, liveDbPath);
+            }
+            for (final suffix in movedSidecars) {
+              await defaultMovePath(
+                '$rollbackDbPath$suffix',
+                '$liveDbPath$suffix',
+              );
+            }
+            if (livePostersMoved) {
+              await defaultMovePath(rollbackPostersPath, livePostersPath);
+            }
+            await databaseHelper.reopen();
+          } catch (_) {
+            rollbackSucceeded = false;
+          }
+        }
+
+        if (rollbackSucceeded) {
+          await _deleteDirectoryIfExists(rollbackDir.path);
+        }
+        throw RestoreException(
+          RestoreFailureReason.ioFailure,
+          'Failed to restore backup archive: $e',
+        );
+      }
+
+      await _deleteDirectoryIfExists(rollbackDir.path);
+    } finally {
+      await cleanupStaging(staged);
+    }
   }
 
   Future<void> cleanupStaging(StagedBackup staged) async {
@@ -651,6 +665,20 @@ class BackupArchiveService {
       } else if (entity is Directory) {
         await _copyDirectory(entity, Directory(targetPath));
       }
+    }
+  }
+
+  static Future<void> _deleteFileStrict(String path) async {
+    final file = File(path);
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+
+  static Future<void> _deleteDirectoryStrict(String path) async {
+    final dir = Directory(path);
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
     }
   }
 

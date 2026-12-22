@@ -624,9 +624,126 @@ void main() {
         isFalse,
       );
       expect(await _listRollbackDirs(cacheDir), isEmpty);
+      expect(await Directory(stagedFail.stagingDir).exists(), isFalse);
 
+      // cleanupStaging remains safe/idempotent after commit failure cleanup.
       await failingService.cleanupStaging(stagedFail);
       expect(await Directory(stagedFail.stagingDir).exists(), isFalse);
+
+      // Part C: Pre-swap failure moving live DB, sidecar, or live posters keeps
+      // untouched live files intact, restores any already-moved items, and
+      // cleans both rollback and staging directories.
+      final walPath = '${dbHelper.dbPath}-wal';
+      for (final failTarget in <String>[
+        dbHelper.dbPath,
+        walPath,
+        posterService.postersDirPath,
+      ]) {
+        await dbHelper.close();
+        await File(walPath).writeAsBytes(
+          utf8.encode('wal-sentinel'),
+          flush: true,
+        );
+        final stagedPreSwap = await backupService.stageAndValidateZip(
+          backupZipPath,
+        );
+        final preSwapFailingService = BackupArchiveService(
+          databaseHelper: dbHelper,
+          mediaRepository: mediaRepo,
+          posterStorageService: posterService,
+          getTempDir: () async => cacheDir,
+          validationDatabaseFactory: databaseFactoryFfi,
+          movePath: (sourcePath, destinationPath) async {
+            if (p.equals(sourcePath, failTarget)) {
+              throw FileSystemException(
+                'Simulated pre-swap failure on $failTarget',
+              );
+            }
+            await BackupArchiveService.defaultMovePath(
+              sourcePath,
+              destinationPath,
+            );
+          },
+        );
+
+        await expectLater(
+          () => preSwapFailingService.commitStagedRestore(stagedPreSwap),
+          throwsA(
+            isA<RestoreException>().having(
+              (e) => e.reason,
+              'reason',
+              RestoreFailureReason.ioFailure,
+            ),
+          ),
+          reason: 'Expected ioFailure when moving $failTarget into rollback',
+        );
+
+        expect(await mediaRepo.countEntries(), 1);
+        expect((await mediaRepo.getById('keep-me'))?.title, 'Keep Original');
+        expect(await File(walPath).exists(), isTrue);
+        expect(await File(walPath).readAsString(), 'wal-sentinel');
+        expect(
+          await File(
+            p.join(posterService.postersDirPath, 'keep-me_poster.jpg'),
+          ).readAsString(),
+          'original-poster',
+        );
+        expect(await Directory(stagedPreSwap.stagingDir).exists(), isFalse);
+        expect(await _listRollbackDirs(cacheDir), isEmpty);
+      }
+
+      // Part D: Post-swap failure restores a sidecar that had already been moved.
+      await dbHelper.close();
+      await File(walPath).writeAsBytes(utf8.encode('wal-sentinel'), flush: true);
+      final stagedSidecarRollback = await backupService.stageAndValidateZip(
+        backupZipPath,
+      );
+      final postSwapSidecarFail = BackupArchiveService(
+        databaseHelper: dbHelper,
+        mediaRepository: mediaRepo,
+        posterStorageService: posterService,
+        getTempDir: () async => cacheDir,
+        validationDatabaseFactory: databaseFactoryFfi,
+        movePath: (sourcePath, destinationPath) async {
+          if (p.equals(sourcePath, stagedSidecarRollback.postersDirPath)) {
+            throw const FileSystemException(
+              'Simulated post-swap failure with sidecar',
+            );
+          }
+          await BackupArchiveService.defaultMovePath(
+            sourcePath,
+            destinationPath,
+          );
+        },
+      );
+      await expectLater(
+        () => postSwapSidecarFail.commitStagedRestore(stagedSidecarRollback),
+        throwsA(
+          isA<RestoreException>().having(
+            (e) => e.reason,
+            'reason',
+            RestoreFailureReason.ioFailure,
+          ),
+        ),
+      );
+      expect(await mediaRepo.countEntries(), 1);
+      expect((await mediaRepo.getById('keep-me'))?.title, 'Keep Original');
+      expect(await File(walPath).exists(), isTrue);
+      expect(await File(walPath).readAsString(), 'wal-sentinel');
+      expect(await Directory(stagedSidecarRollback.stagingDir).exists(), isFalse);
+      expect(await _listRollbackDirs(cacheDir), isEmpty);
+
+      // Part E: Successful restore discards old live sidecar cleanly.
+      await dbHelper.close();
+      await File(walPath).writeAsBytes(utf8.encode('wal-sentinel'), flush: true);
+      final stagedCleanWal = await backupService.stageAndValidateZip(
+        backupZipPath,
+      );
+      await backupService.commitStagedRestore(stagedCleanWal);
+      expect(await File(walPath).exists(), isFalse);
+      expect((await mediaRepo.getById('restored-1'))?.title, 'Blade Runner 2049');
+      expect(await Directory(stagedCleanWal.stagingDir).exists(), isFalse);
+      expect(await _listRollbackDirs(cacheDir), isEmpty);
     },
   );
 
