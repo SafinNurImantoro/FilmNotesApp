@@ -116,6 +116,36 @@
   "statsTopGenresAllFallback": "Dihitung dari seluruh koleksi (belum ada entri selesai)",
   "statsMonthlyActivity": "Aktivitas Bulanan",
   "statsNoData": "Data belum cukup",
+  "statsMonths6": "6 Bln",
+  "statsMonths12": "12 Bln",
+  "statsMovieSeriesSplit": "{movies} Film • {series} Series",
+  "@statsMovieSeriesSplit": {
+    "placeholders": {
+      "movies": {
+        "type": "int"
+      },
+      "series": {
+        "type": "int"
+      }
+    }
+  },
+  "statsNoMonthlyData": "Belum ada aktivitas menonton di periode ini",
+  "statsNoTagsYet": "Belum ada tag yang dipakai",
+  "manageTagsEmpty": "Belum ada tag. Ketuk + untuk menambah.",
+  "manageTagsRenameTitle": "Ubah Nama Tag",
+  "manageTagsDeleteTitle": "Hapus Tag?",
+  "manageTagsDeleteBody": "Hapus \"{name}\" dari semua tontonan? Tindakan ini tidak dapat dibatalkan.",
+  "@manageTagsDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "manageTagsDuplicateError": "Tag dengan nama ini sudah ada.",
+  "manageTagsEmptyError": "Nama tag tidak boleh kosong.",
+  "manageTagsDefaultBadge": "Bawaan",
+  "settingsBackupComingSoon": "Fitur backup akan segera tersedia.",
   "settingsDriveBackup": "Google Drive Backup",
   "settingsDriveConnected": "Terhubung",
   "settingsDriveDisconnected": "Belum terhubung",

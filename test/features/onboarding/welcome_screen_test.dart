@@ -13,6 +13,7 @@ import 'package:scenema/features/home/home_providers.dart';
 import 'package:scenema/features/home/home_screen.dart';
 import 'package:scenema/features/onboarding/welcome_screen.dart';
 import 'package:scenema/features/shell/main_shell.dart';
+import 'package:scenema/features/stats/stats_screen.dart';
 import 'package:scenema/l10n/app_localizations.dart';
 import 'package:scenema/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,7 +40,8 @@ void main() {
         final container = ProviderScope.containerOf(tester.element(homeFinder));
         final entriesReady = !container.read(filteredEntriesProvider).isLoading;
         final tagsReady = !container.read(allTagsProvider).isLoading;
-        if (entriesReady && tagsReady) {
+        final statsReady = !container.read(statsSummaryProvider(6)).isLoading;
+        if (entriesReady && tagsReady && statsReady) {
           break;
         }
       }

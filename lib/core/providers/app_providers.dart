@@ -2,10 +2,12 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/db/database_helper.dart';
 import '../../data/db/repositories/media_repository.dart';
+import '../../data/db/repositories/stats_repository.dart';
 import '../../data/db/repositories/tag_repository.dart';
 import '../../data/storage/poster_storage_service.dart';
 import '../../data/tmdb/tmdb_service.dart';
@@ -29,6 +31,20 @@ final mediaRepositoryProvider = Provider<MediaRepository>((ref) {
 
 final tagRepositoryProvider = Provider<TagRepository>((ref) {
   return TagRepository(ref.watch(databaseHelperProvider));
+});
+
+final statsRepositoryProvider = Provider<StatsRepository>((ref) {
+  return StatsRepository(ref.watch(databaseHelperProvider));
+});
+
+final appVersionProvider = FutureProvider<String>((ref) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    final version = info.version.trim();
+    return version.isEmpty ? '1.0.0' : version;
+  } catch (_) {
+    return '1.0.0';
+  }
 });
 
 final tmdbServiceProvider = Provider<TmdbService>((ref) {
@@ -108,6 +124,40 @@ class OnboardingNotifier extends StateNotifier<bool> {
 final onboardingCompleteProvider =
     StateNotifierProvider<OnboardingNotifier, bool>((ref) {
       return OnboardingNotifier(ref.watch(sharedPreferencesProvider));
+    });
+
+class BoolPrefNotifier extends StateNotifier<bool> {
+  BoolPrefNotifier(
+    this._prefs, {
+    required this.prefsKey,
+    required bool defaultValue,
+  }) : super(_prefs.getBool(prefsKey) ?? defaultValue);
+
+  final SharedPreferences _prefs;
+  final String prefsKey;
+
+  Future<void> setValue(bool value) async {
+    state = value;
+    await _prefs.setBool(prefsKey, value);
+  }
+}
+
+final driveAutoBackupPrefProvider =
+    StateNotifierProvider<BoolPrefNotifier, bool>((ref) {
+      return BoolPrefNotifier(
+        ref.watch(sharedPreferencesProvider),
+        prefsKey: 'drive_auto_backup',
+        defaultValue: true,
+      );
+    });
+
+final driveWifiOnlyPrefProvider =
+    StateNotifierProvider<BoolPrefNotifier, bool>((ref) {
+      return BoolPrefNotifier(
+        ref.watch(sharedPreferencesProvider),
+        prefsKey: 'drive_wifi_only',
+        defaultValue: true,
+      );
     });
 
 final dataVersionProvider = StateProvider<int>((ref) => 0);

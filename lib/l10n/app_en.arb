@@ -116,6 +116,36 @@
   "statsTopGenresAllFallback": "Based on all entries (no watched entries yet)",
   "statsMonthlyActivity": "Monthly Activity",
   "statsNoData": "Not enough data yet",
+  "statsMonths6": "6M",
+  "statsMonths12": "12M",
+  "statsMovieSeriesSplit": "{movies} Movies • {series} Series",
+  "@statsMovieSeriesSplit": {
+    "placeholders": {
+      "movies": {
+        "type": "int"
+      },
+      "series": {
+        "type": "int"
+      }
+    }
+  },
+  "statsNoMonthlyData": "No watched activity in this period",
+  "statsNoTagsYet": "No tags assigned yet",
+  "manageTagsEmpty": "No tags yet. Tap + to add one.",
+  "manageTagsRenameTitle": "Rename Tag",
+  "manageTagsDeleteTitle": "Delete Tag?",
+  "manageTagsDeleteBody": "Remove \"{name}\" from all entries? This cannot be undone.",
+  "@manageTagsDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "manageTagsDuplicateError": "A tag with this name already exists.",
+  "manageTagsEmptyError": "Tag name cannot be empty.",
+  "manageTagsDefaultBadge": "Default",
+  "settingsBackupComingSoon": "Backup feature will be available soon.",
   "settingsDriveBackup": "Google Drive Backup",
   "settingsDriveConnected": "Connected",
   "settingsDriveDisconnected": "Not connected",

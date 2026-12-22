@@ -1,0 +1,215 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:scenema/core/providers/app_providers.dart';
+import 'package:scenema/core/theme/app_theme.dart';
+import 'package:scenema/data/db/database_helper.dart';
+import 'package:scenema/data/db/models/media_entry.dart';
+import 'package:scenema/data/db/repositories/media_repository.dart';
+import 'package:scenema/data/db/repositories/stats_repository.dart';
+import 'package:scenema/data/db/repositories/tag_repository.dart';
+import 'package:scenema/data/storage/poster_storage_service.dart';
+import 'package:scenema/features/stats/stats_screen.dart';
+import 'package:scenema/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  Future<SharedPreferences> createPrefs() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    return SharedPreferences.getInstance();
+  }
+
+  Future<void> waitForStats(
+    WidgetTester tester, {
+    int months = 6,
+  }) async {
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      final finder = find.byType(StatsScreen);
+      if (finder.evaluate().isNotEmpty) {
+        final container = ProviderScope.containerOf(tester.element(finder));
+        if (!container.read(statsSummaryProvider(months)).isLoading) {
+          break;
+        }
+      }
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<({DatabaseHelper dbHelper, List<Override> overrides})>
+      buildHarness({DateTime? fixedNow}) async {
+    final prefs = await createPrefs();
+    final dbHelper = DatabaseHelper(
+      dbPath: inMemoryDatabasePath,
+      databaseFactory: databaseFactoryFfi,
+    );
+    DateTime nowFn() => fixedNow ?? DateTime(2026, 3, 15);
+    return (
+      dbHelper: dbHelper,
+      overrides: <Override>[
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        databaseHelperProvider.overrideWithValue(dbHelper),
+        posterStorageServiceProvider.overrideWithValue(
+          PosterStorageService(postersDirPath: 'build/test_posters'),
+        ),
+        statsRepositoryProvider.overrideWithValue(
+          StatsRepository(dbHelper, now: nowFn),
+        ),
+      ],
+    );
+  }
+
+  Widget buildApp({required List<Override> overrides}) {
+    return ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const StatsScreen(),
+      ),
+    );
+  }
+
+  testWidgets('stats_screen_renders_empty_state_and_chart_with_data',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final emptyHarness = await buildHarness();
+    addTearDown(emptyHarness.dbHelper.close);
+
+    await tester.pumpWidget(buildApp(overrides: emptyHarness.overrides));
+    await waitForStats(tester, months: 6);
+
+    expect(find.text('Not enough data yet'), findsOneWidget);
+    expect(find.byType(BarChart), findsNothing);
+
+    final mediaRepo = MediaRepository(emptyHarness.dbHelper);
+    final tagRepo = TagRepository(emptyHarness.dbHelper);
+
+    await tester.runAsync(() async {
+      final sciFi = await tagRepo.getOrCreateTag('Sci-Fi');
+      final drama = await tagRepo.getOrCreateTag('Drama');
+      final nowMs = DateTime(2026, 3, 15).millisecondsSinceEpoch;
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'e1',
+          mediaType: MediaType.movie,
+          title: 'Interstellar',
+          watchStatus: WatchStatus.watched,
+          userRating: 9.0,
+          isFavorite: true,
+          watchedDate: '2026-03-01',
+          notesPlainText: 'Incredible score',
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+        tagIds: <int>[sciFi.id, drama.id],
+      );
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'e2',
+          mediaType: MediaType.series,
+          title: 'Dark',
+          watchStatus: WatchStatus.watched,
+          userRating: 8.0,
+          isFavorite: false,
+          watchedDate: '2026-01-12',
+          notesPlainText: '\n',
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+        tagIds: <int>[sciFi.id],
+      );
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'e3',
+          mediaType: MediaType.movie,
+          title: 'Queued Film',
+          watchStatus: WatchStatus.wantToWatch,
+          isFavorite: true,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+      );
+    });
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(StatsScreen)),
+    );
+    bumpDataVersion(container);
+    await waitForStats(tester, months: 6);
+
+    expect(find.text('Not enough data yet'), findsNothing);
+    expect(find.text('Total Watched'), findsOneWidget);
+    expect(find.text('1 Movies • 1 Series'), findsOneWidget);
+    expect(find.text('Average Rating'), findsOneWidget);
+    expect(find.text('8.5'), findsOneWidget);
+    expect(find.text('Status Distribution'), findsOneWidget);
+    expect(find.text('Top 5 Genres / Tags'), findsOneWidget);
+    expect(
+      find.text('Based on all entries (no watched entries yet)'),
+      findsNothing,
+    );
+    expect(find.text('Sci-Fi'), findsOneWidget);
+    expect(find.text('Monthly Activity'), findsOneWidget);
+    expect(find.byType(BarChart), findsOneWidget);
+
+    await tester.ensureVisible(find.text('12M'));
+    await tester.tap(find.text('12M'));
+    await waitForStats(tester, months: 12);
+
+    final chart = tester.widget<BarChart>(find.byType(BarChart));
+    expect(chart.data.barGroups.length, 12);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stats_screen_shows_fallback_caption_when_zero_watched',
+      (tester) async {
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+
+    final mediaRepo = MediaRepository(harness.dbHelper);
+    final tagRepo = TagRepository(harness.dbHelper);
+    final nowMs = DateTime(2026, 3, 15).millisecondsSinceEpoch;
+
+    await tester.runAsync(() async {
+      final anime = await tagRepo.getOrCreateTag('Anime');
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'w0',
+          mediaType: MediaType.series,
+          title: 'Frieren',
+          watchStatus: WatchStatus.watching,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+        tagIds: <int>[anime.id],
+      );
+    });
+
+    await tester.pumpWidget(buildApp(overrides: harness.overrides));
+    await waitForStats(tester, months: 6);
+
+    expect(
+      find.text('Based on all entries (no watched entries yet)'),
+      findsOneWidget,
+    );
+    expect(find.text('Anime'), findsOneWidget);
+    expect(find.text('No watched activity in this period'), findsOneWidget);
+  });
+}

@@ -292,6 +292,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsNoData => 'Not enough data yet';
 
   @override
+  String get statsMonths6 => '6M';
+
+  @override
+  String get statsMonths12 => '12M';
+
+  @override
+  String statsMovieSeriesSplit(int movies, int series) {
+    return '$movies Movies • $series Series';
+  }
+
+  @override
+  String get statsNoMonthlyData => 'No watched activity in this period';
+
+  @override
+  String get statsNoTagsYet => 'No tags assigned yet';
+
+  @override
+  String get manageTagsEmpty => 'No tags yet. Tap + to add one.';
+
+  @override
+  String get manageTagsRenameTitle => 'Rename Tag';
+
+  @override
+  String get manageTagsDeleteTitle => 'Delete Tag?';
+
+  @override
+  String manageTagsDeleteBody(String name) {
+    return 'Remove \"$name\" from all entries? This cannot be undone.';
+  }
+
+  @override
+  String get manageTagsDuplicateError => 'A tag with this name already exists.';
+
+  @override
+  String get manageTagsEmptyError => 'Tag name cannot be empty.';
+
+  @override
+  String get manageTagsDefaultBadge => 'Default';
+
+  @override
+  String get settingsBackupComingSoon =>
+      'Backup feature will be available soon.';
+
+  @override
   String get settingsDriveBackup => 'Google Drive Backup';
 
   @override

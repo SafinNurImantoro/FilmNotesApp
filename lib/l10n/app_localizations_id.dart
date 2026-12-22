@@ -291,6 +291,50 @@ class AppLocalizationsId extends AppLocalizations {
   String get statsNoData => 'Data belum cukup';
 
   @override
+  String get statsMonths6 => '6 Bln';
+
+  @override
+  String get statsMonths12 => '12 Bln';
+
+  @override
+  String statsMovieSeriesSplit(int movies, int series) {
+    return '$movies Film • $series Series';
+  }
+
+  @override
+  String get statsNoMonthlyData =>
+      'Belum ada aktivitas menonton di periode ini';
+
+  @override
+  String get statsNoTagsYet => 'Belum ada tag yang dipakai';
+
+  @override
+  String get manageTagsEmpty => 'Belum ada tag. Ketuk + untuk menambah.';
+
+  @override
+  String get manageTagsRenameTitle => 'Ubah Nama Tag';
+
+  @override
+  String get manageTagsDeleteTitle => 'Hapus Tag?';
+
+  @override
+  String manageTagsDeleteBody(String name) {
+    return 'Hapus \"$name\" dari semua tontonan? Tindakan ini tidak dapat dibatalkan.';
+  }
+
+  @override
+  String get manageTagsDuplicateError => 'Tag dengan nama ini sudah ada.';
+
+  @override
+  String get manageTagsEmptyError => 'Nama tag tidak boleh kosong.';
+
+  @override
+  String get manageTagsDefaultBadge => 'Bawaan';
+
+  @override
+  String get settingsBackupComingSoon => 'Fitur backup akan segera tersedia.';
+
+  @override
   String get settingsDriveBackup => 'Google Drive Backup';
 
   @override

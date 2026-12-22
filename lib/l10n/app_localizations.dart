@@ -623,6 +623,84 @@ abstract class AppLocalizations {
   /// **'Not enough data yet'**
   String get statsNoData;
 
+  /// No description provided for @statsMonths6.
+  ///
+  /// In en, this message translates to:
+  /// **'6M'**
+  String get statsMonths6;
+
+  /// No description provided for @statsMonths12.
+  ///
+  /// In en, this message translates to:
+  /// **'12M'**
+  String get statsMonths12;
+
+  /// No description provided for @statsMovieSeriesSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'{movies} Movies • {series} Series'**
+  String statsMovieSeriesSplit(int movies, int series);
+
+  /// No description provided for @statsNoMonthlyData.
+  ///
+  /// In en, this message translates to:
+  /// **'No watched activity in this period'**
+  String get statsNoMonthlyData;
+
+  /// No description provided for @statsNoTagsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags assigned yet'**
+  String get statsNoTagsYet;
+
+  /// No description provided for @manageTagsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags yet. Tap + to add one.'**
+  String get manageTagsEmpty;
+
+  /// No description provided for @manageTagsRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Tag'**
+  String get manageTagsRenameTitle;
+
+  /// No description provided for @manageTagsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Tag?'**
+  String get manageTagsDeleteTitle;
+
+  /// No description provided for @manageTagsDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{name}\" from all entries? This cannot be undone.'**
+  String manageTagsDeleteBody(String name);
+
+  /// No description provided for @manageTagsDuplicateError.
+  ///
+  /// In en, this message translates to:
+  /// **'A tag with this name already exists.'**
+  String get manageTagsDuplicateError;
+
+  /// No description provided for @manageTagsEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag name cannot be empty.'**
+  String get manageTagsEmptyError;
+
+  /// No description provided for @manageTagsDefaultBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get manageTagsDefaultBadge;
+
+  /// No description provided for @settingsBackupComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup feature will be available soon.'**
+  String get settingsBackupComingSoon;
+
   /// No description provided for @settingsDriveBackup.
   ///
   /// In en, this message translates to:

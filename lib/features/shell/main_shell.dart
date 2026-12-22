@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../home/home_screen.dart';
+import '../settings/settings_screen.dart';
+import '../stats/stats_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({
@@ -33,16 +35,8 @@ class _MainShellState extends State<MainShell> {
         index: _currentIndex,
         children: <Widget>[
           widget.homeTab ?? const HomeScreen(),
-          widget.statsTab ??
-              _TabPlaceholder(
-                icon: Icons.bar_chart_rounded,
-                title: l10n.statsNoData,
-              ),
-          widget.settingsTab ??
-              _TabPlaceholder(
-                icon: Icons.settings_outlined,
-                title: l10n.aboutTitle,
-              ),
+          widget.statsTab ?? const StatsScreen(),
+          widget.settingsTab ?? const SettingsScreen(),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -79,56 +73,6 @@ class _MainShellState extends State<MainShell> {
               label: l10n.navSettings,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TabPlaceholder extends StatelessWidget {
-  const _TabPlaceholder({
-    required this.icon,
-    required this.title,
-  });
-
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Icon(
-                  icon,
-                  size: 30,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
