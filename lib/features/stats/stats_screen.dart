@@ -34,7 +34,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final statsAsync = ref.watch(statsSummaryProvider(_selectedMonths));
+    final statsAsync = ref.watch(statsSummaryProvider(12));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -76,7 +76,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   const SizedBox(height: 16),
                   OutlinedButton(
                     onPressed: () =>
-                        ref.invalidate(statsSummaryProvider(_selectedMonths)),
+                        ref.invalidate(statsSummaryProvider(12)),
                     child: Text(l10n.actionRetry),
                   ),
                 ],
@@ -87,6 +87,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             if (summary.isEmpty) {
               return _EmptyStatsCard(message: l10n.statsNoData);
             }
+            final visibleMonthlyCounts =
+                _selectedMonths == 12 ||
+                        summary.monthlyCounts.length <= _selectedMonths
+                    ? summary.monthlyCounts
+                    : summary.monthlyCounts.sublist(
+                        summary.monthlyCounts.length - _selectedMonths,
+                      );
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               child: Column(
@@ -98,7 +105,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   const SizedBox(height: 16),
                   _buildTopTagsCard(l10n, summary),
                   const SizedBox(height: 16),
-                  _buildMonthlyActivityCard(context, l10n, summary),
+                  _buildMonthlyActivityCard(
+                    context,
+                    l10n,
+                    visibleMonthlyCounts,
+                  ),
                 ],
               ),
             );
@@ -269,17 +280,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   Widget _buildMonthlyActivityCard(
     BuildContext context,
     AppLocalizations l10n,
-    StatsSummary summary,
+    List<MonthlyWatchCount> monthlyCounts,
   ) {
-    final maxCount = summary.monthlyCounts.isEmpty
+    final maxCount = monthlyCounts.isEmpty
         ? 0
-        : summary.monthlyCounts.map((m) => m.count).reduce(math.max);
+        : monthlyCounts.map((m) => m.count).reduce(math.max);
     final interval = _computeYAxisInterval(maxCount);
     final maxY = maxCount == 0
         ? 1.0
         : ((maxCount + interval - 1) ~/ interval) * interval.toDouble();
     final localeName = Localizations.localeOf(context).languageCode;
-    final barWidth = summary.monthlyCounts.length <= 6 ? 20.0 : 12.0;
+    final barWidth = monthlyCounts.length <= 6 ? 20.0 : 12.0;
 
     return _SectionCard(
       title: l10n.statsMonthlyActivity,
@@ -358,10 +369,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             const BorderSide(color: AppColors.border),
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           if (groupIndex < 0 ||
-                              groupIndex >= summary.monthlyCounts.length) {
+                              groupIndex >= monthlyCounts.length) {
                             return null;
                           }
-                          final item = summary.monthlyCounts[groupIndex];
+                          final item = monthlyCounts[groupIndex];
                           return BarTooltipItem(
                             '${item.yearMonth}\n${item.count}',
                             const TextStyle(
@@ -413,17 +424,15 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           reservedSize: 28,
                           getTitlesWidget: (value, meta) {
                             final index = value.toInt();
-                            if (index < 0 ||
-                                index >= summary.monthlyCounts.length) {
+                            if (index < 0 || index >= monthlyCounts.length) {
                               return const SizedBox.shrink();
                             }
                             final showLabel =
-                                summary.monthlyCounts.length <= 6 ||
-                                    index.isOdd;
+                                monthlyCounts.length <= 6 || index.isOdd;
                             if (!showLabel) {
                               return const SizedBox.shrink();
                             }
-                            final ym = summary.monthlyCounts[index].yearMonth;
+                            final ym = monthlyCounts[index].yearMonth;
                             return SideTitleWidget(
                               meta: meta,
                               space: 8,
@@ -442,12 +451,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       ),
                     ),
                     barGroups: <BarChartGroupData>[
-                      for (var i = 0; i < summary.monthlyCounts.length; i++)
+                      for (var i = 0; i < monthlyCounts.length; i++)
                         BarChartGroupData(
                           x: i,
                           barRods: <BarChartRodData>[
                             BarChartRodData(
-                              toY: summary.monthlyCounts[i].count.toDouble(),
+                              toY: monthlyCounts[i].count.toDouble(),
                               width: barWidth,
                               color: AppColors.primary,
                               borderRadius: const BorderRadius.vertical(

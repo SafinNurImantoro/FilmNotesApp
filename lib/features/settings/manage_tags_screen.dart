@@ -30,10 +30,12 @@ class ManageTagsScreen extends ConsumerWidget {
           IconButton(
             tooltip: l10n.entryAddTag,
             icon: const Icon(Icons.add_rounded),
-            onPressed: () {
-              final existingTags = tagsAsync.value ?? const <Tag>[];
-              _showTagNameDialog(context, existingTags: existingTags);
-            },
+            onPressed: tagsAsync.isLoading || tagsAsync.hasError
+                ? null
+                : () {
+                    final existingTags = tagsAsync.value ?? const <Tag>[];
+                    _showTagNameDialog(context, existingTags: existingTags);
+                  },
           ),
         ],
       ),
@@ -222,17 +224,27 @@ class ManageTagsScreen extends ConsumerWidget {
       return;
     }
 
-    final repo = ref.read(tagRepositoryProvider);
-    final filterNotifier = ref.read(entryFilterProvider.notifier);
-    final dataVersionNotifier = ref.read(dataVersionProvider.notifier);
-    await repo.deleteTag(tag.id);
-    if (!context.mounted) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final repo = container.read(tagRepositoryProvider);
+    try {
+      await repo.deleteTag(tag.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l10n.manageTagsDeleteError)));
+      }
       return;
     }
-    if (ref.read(entryFilterProvider).tagId == tag.id) {
-      filterNotifier.clearTag();
+
+    try {
+      if (container.read(entryFilterProvider).tagId == tag.id) {
+        container.read(entryFilterProvider.notifier).clearTag();
+      }
+    } on StateError {
+      // ProviderScope may already be disposed in teardown.
     }
-    dataVersionNotifier.state++;
+    bumpDataVersion(container);
   }
 }
 
@@ -292,22 +304,44 @@ class _TagNameDialogState extends ConsumerState<_TagNameDialog> {
       _saving = true;
     });
 
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      final repo = ref.read(tagRepositoryProvider);
-      final dataVersionNotifier = ref.read(dataVersionProvider.notifier);
+      final repo = container.read(tagRepositoryProvider);
       if (widget.editingTag == null) {
+        final latestTags = await repo.getAllTags();
+        final existsInDb = latestTags.any(
+          (tag) => tag.name.toLowerCase() == lower,
+        );
+        if (existsInDb) {
+          if (mounted) {
+            setState(() {
+              _errorText = l10n.manageTagsDuplicateError;
+              _saving = false;
+            });
+          }
+          return;
+        }
         await repo.getOrCreateTag(trimmed);
       } else {
         await repo.renameTag(widget.editingTag!.id, trimmed);
       }
-      dataVersionNotifier.state++;
+      bumpDataVersion(container);
       if (mounted) {
         Navigator.of(context).pop();
       }
-    } on DatabaseException {
+    } on DatabaseException catch (e) {
       if (mounted) {
         setState(() {
-          _errorText = l10n.manageTagsDuplicateError;
+          _errorText = e.isUniqueConstraintError()
+              ? l10n.manageTagsDuplicateError
+              : l10n.manageTagsSaveError;
+          _saving = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorText = l10n.manageTagsSaveError;
           _saving = false;
         });
       }

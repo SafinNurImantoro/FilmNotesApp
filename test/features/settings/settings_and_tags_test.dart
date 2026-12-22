@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scenema/core/providers/app_providers.dart';
 import 'package:scenema/core/theme/app_theme.dart';
 import 'package:scenema/data/db/database_helper.dart';
+import 'package:scenema/data/db/models/tag.dart';
+import 'package:scenema/data/db/repositories/tag_repository.dart';
 import 'package:scenema/data/storage/poster_storage_service.dart';
 import 'package:scenema/features/home/home_providers.dart';
 import 'package:scenema/features/settings/manage_tags_screen.dart';
@@ -43,8 +47,11 @@ void main() {
     );
   }
 
-  Future<void> waitForTags(WidgetTester tester) async {
-    for (var i = 0; i < 40; i++) {
+  Future<void> waitForTags(
+    WidgetTester tester, {
+    int? expectedVersion,
+  }) async {
+    for (var i = 0; i < 60; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
@@ -52,7 +59,12 @@ void main() {
       final finder = find.byType(ManageTagsScreen);
       if (finder.evaluate().isNotEmpty) {
         final container = ProviderScope.containerOf(tester.element(finder));
-        if (!container.read(allTagsProvider).isLoading) {
+        final versionOk = expectedVersion == null ||
+            container.read(dataVersionProvider) >= expectedVersion;
+        final dialogClosed = find.byType(AlertDialog).evaluate().isEmpty;
+        if (versionOk &&
+            dialogClosed &&
+            !container.read(allTagsProvider).isLoading) {
           break;
         }
       }
@@ -71,7 +83,7 @@ void main() {
         final container = ProviderScope.containerOf(tester.element(finder));
         final entriesReady = !container.read(filteredEntriesProvider).isLoading;
         final tagsReady = !container.read(allTagsProvider).isLoading;
-        final statsReady = !container.read(statsSummaryProvider(6)).isLoading;
+        final statsReady = !container.read(statsSummaryProvider(12)).isLoading;
         if (entriesReady && tagsReady && statsReady) {
           break;
         }
@@ -277,7 +289,7 @@ void main() {
     // Add valid custom tag.
     await tester.enterText(find.byType(TextField), '  Noir  ');
     await tester.tap(find.text('Save'));
-    await waitForTags(tester);
+    await waitForTags(tester, expectedVersion: 1);
     await scrollToTag(tester, find.text('Noir'));
     expect(find.text('Noir'), findsOneWidget);
     expect(container.read(dataVersionProvider), 1);
@@ -292,7 +304,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'NOIR');
     await tester.tap(find.text('Save'));
-    await waitForTags(tester);
+    await waitForTags(tester, expectedVersion: 2);
     await scrollToTag(tester, find.text('NOIR'));
     expect(find.text('NOIR'), findsOneWidget);
     expect(container.read(dataVersionProvider), 2);
@@ -301,7 +313,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Neo-Noir');
     await tester.tap(find.text('Save'));
-    await waitForTags(tester);
+    await waitForTags(tester, expectedVersion: 3);
     await scrollToTag(tester, find.text('Neo-Noir'));
     expect(find.text('Neo-Noir'), findsOneWidget);
     expect(container.read(dataVersionProvider), 3);
@@ -315,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Action+');
     await tester.tap(find.text('Save'));
-    await waitForTags(tester);
+    await waitForTags(tester, expectedVersion: 4);
     await scrollToTag(tester, find.text('Action+'));
     expect(find.text('Action+'), findsOneWidget);
     expect(container.read(dataVersionProvider), 4);
@@ -330,7 +342,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete Tag?'), findsOneWidget);
     await tester.tap(find.text('Delete'));
-    await waitForTags(tester);
+    await waitForTags(tester, expectedVersion: 5);
 
     expect(find.text('Action+'), findsNothing);
     expect(container.read(entryFilterProvider).tagId, isNull);
@@ -344,8 +356,220 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('delete-tag-Neo-Noir')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
-    await waitForTags(tester);
+    await waitForTags(tester, expectedVersion: 6);
     expect(find.text('Neo-Noir'), findsNothing);
     expect(container.read(dataVersionProvider), 6);
   });
+
+  testWidgets('manage_tags_disables_add_button_while_loading', (tester) async {
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+    final loadCompleter = Completer<List<Tag>>();
+
+    await tester.pumpWidget(
+      wrapHome(
+        const ManageTagsScreen(),
+        <Override>[
+          ...harness.overrides,
+          allTagsProvider.overrideWith((ref) => loadCompleter.future),
+        ],
+      ),
+    );
+    await tester.pump();
+
+    final addButton = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.add_rounded),
+    );
+    expect(addButton.onPressed, isNull);
+
+    loadCompleter.complete(const <Tag>[Tag(id: 1, name: 'Action')]);
+    await tester.pumpAndSettle();
+
+    final enabledAddButton = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.add_rounded),
+    );
+    expect(enabledAddButton.onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'manage_tags_handles_unmounted_delete_and_delete_error_safely',
+      (tester) async {
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+    final deleteCompleter = Completer<void>();
+    var failDelete = false;
+
+    final fakeRepo = _FakeTagRepository(
+      harness.dbHelper,
+      onDelete: (id) async {
+        if (failDelete) {
+          throw _FakeDbException('disk I/O error');
+        }
+        await deleteCompleter.future;
+      },
+    );
+
+    final overrides = <Override>[
+      ...harness.overrides,
+      tagRepositoryProvider.overrideWithValue(fakeRepo),
+    ];
+
+    final navKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          navigatorKey: navKey,
+          theme: AppTheme.dark(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: Text('Root')),
+        ),
+      ),
+    );
+
+    navKey.currentState!.push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ManageTagsScreen()),
+    );
+    await tester.pump();
+    await waitForTags(tester);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ManageTagsScreen)),
+    );
+    final actionTag = container
+        .read(allTagsProvider)
+        .value!
+        .firstWhere((t) => t.name == 'Action');
+    container.read(entryFilterProvider.notifier).selectTag(actionTag.id);
+
+    // Trigger delete error first: SnackBar appears, filter & dataVersion unchanged.
+    failDelete = true;
+    await tester.tap(find.byKey(const ValueKey<String>('delete-tag-Action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not delete tag. Please try again.'), findsOneWidget);
+    expect(container.read(entryFilterProvider).tagId, actionTag.id);
+    expect(container.read(dataVersionProvider), 0);
+
+    // Now start delete, pop ManageTagsScreen mid-flight, then complete delete.
+    failDelete = false;
+    await tester.tap(find.byKey(const ValueKey<String>('delete-tag-Action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    navKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ManageTagsScreen), findsNothing);
+    expect(container.read(entryFilterProvider).tagId, actionTag.id);
+
+    deleteCompleter.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+
+    expect(container.read(entryFilterProvider).tagId, isNull);
+    expect(container.read(dataVersionProvider), 1);
+  });
+
+  testWidgets(
+      'manage_tags_shows_generic_error_on_non_unique_database_exception',
+      (tester) async {
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+
+    final fakeRepo = _FakeTagRepository(
+      harness.dbHelper,
+      onRename: (id, newName) async =>
+          throw _FakeDbException('database is locked'),
+      onCreate: (name) async => throw _FakeDbException('database is locked'),
+    );
+
+    await tester.pumpWidget(
+      wrapHome(
+        const ManageTagsScreen(),
+        <Override>[
+          ...harness.overrides,
+          tagRepositoryProvider.overrideWithValue(fakeRepo),
+        ],
+      ),
+    );
+    await waitForTags(tester);
+
+    // Rename failure shows generic error, NOT duplicate-name error.
+    await tester.tap(find.byKey(const ValueKey<String>('rename-tag-Action')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'UpdatedAction');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not save tag. Please try again.'), findsOneWidget);
+    expect(find.text('A tag with this name already exists.'), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Add failure shows generic error, NOT duplicate-name error.
+    await tester.tap(find.byTooltip('Add Tag'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Mystery');
+    await tester.tap(find.text('Save'));
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (find
+          .text('Could not save tag. Please try again.')
+          .evaluate()
+          .isNotEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Could not save tag. Please try again.'), findsOneWidget);
+    expect(find.text('A tag with this name already exists.'), findsNothing);
+  });
+}
+
+class _FakeDbException extends DatabaseException {
+  _FakeDbException(super.message);
+
+  @override
+  int? getResultCode() => 5;
+
+  @override
+  Object? get result => null;
+}
+
+class _FakeTagRepository extends TagRepository {
+  _FakeTagRepository(
+    super.databaseHelper, {
+    this.onCreate,
+    this.onRename,
+    this.onDelete,
+  });
+
+  final Future<Tag> Function(String name)? onCreate;
+  final Future<void> Function(int id, String newName)? onRename;
+  final Future<void> Function(int id)? onDelete;
+
+  @override
+  Future<Tag> getOrCreateTag(String name) {
+    if (onCreate != null) return onCreate!(name);
+    return super.getOrCreateTag(name);
+  }
+
+  @override
+  Future<void> renameTag(int id, String newName) {
+    if (onRename != null) return onRename!(id, newName);
+    return super.renameTag(id, newName);
+  }
+
+  @override
+  Future<void> deleteTag(int id) {
+    if (onDelete != null) return onDelete!(id);
+    return super.deleteTag(id);
+  }
 }

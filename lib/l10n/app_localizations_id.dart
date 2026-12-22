@@ -329,6 +329,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get manageTagsEmptyError => 'Nama tag tidak boleh kosong.';
 
   @override
+  String get manageTagsSaveError => 'Gagal menyimpan tag. Coba lagi.';
+
+  @override
+  String get manageTagsDeleteError => 'Gagal menghapus tag. Coba lagi.';
+
+  @override
   String get manageTagsDefaultBadge => 'Bawaan';
 
   @override

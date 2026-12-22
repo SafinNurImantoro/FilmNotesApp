@@ -144,6 +144,8 @@
   },
   "manageTagsDuplicateError": "A tag with this name already exists.",
   "manageTagsEmptyError": "Tag name cannot be empty.",
+  "manageTagsSaveError": "Could not save tag. Please try again.",
+  "manageTagsDeleteError": "Could not delete tag. Please try again.",
   "manageTagsDefaultBadge": "Default",
   "settingsBackupComingSoon": "Backup feature will be available soon.",
   "settingsDriveBackup": "Google Drive Backup",

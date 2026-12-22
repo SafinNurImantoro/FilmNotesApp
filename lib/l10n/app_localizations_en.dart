@@ -329,6 +329,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageTagsEmptyError => 'Tag name cannot be empty.';
 
   @override
+  String get manageTagsSaveError => 'Could not save tag. Please try again.';
+
+  @override
+  String get manageTagsDeleteError => 'Could not delete tag. Please try again.';
+
+  @override
   String get manageTagsDefaultBadge => 'Default';
 
   @override

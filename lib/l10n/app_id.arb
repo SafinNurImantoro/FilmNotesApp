@@ -144,6 +144,8 @@
   },
   "manageTagsDuplicateError": "Tag dengan nama ini sudah ada.",
   "manageTagsEmptyError": "Nama tag tidak boleh kosong.",
+  "manageTagsSaveError": "Gagal menyimpan tag. Coba lagi.",
+  "manageTagsDeleteError": "Gagal menghapus tag. Coba lagi.",
   "manageTagsDefaultBadge": "Bawaan",
   "settingsBackupComingSoon": "Fitur backup akan segera tersedia.",
   "settingsDriveBackup": "Google Drive Backup",

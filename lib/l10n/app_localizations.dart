@@ -689,6 +689,18 @@ abstract class AppLocalizations {
   /// **'Tag name cannot be empty.'**
   String get manageTagsEmptyError;
 
+  /// No description provided for @manageTagsSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save tag. Please try again.'**
+  String get manageTagsSaveError;
+
+  /// No description provided for @manageTagsDeleteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete tag. Please try again.'**
+  String get manageTagsDeleteError;
+
   /// No description provided for @manageTagsDefaultBadge.
   ///
   /// In en, this message translates to:

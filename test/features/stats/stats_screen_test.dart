@@ -26,7 +26,7 @@ void main() {
 
   Future<void> waitForStats(
     WidgetTester tester, {
-    int months = 6,
+    int months = 12,
   }) async {
     for (var i = 0; i < 40; i++) {
       await tester.runAsync(
@@ -93,7 +93,7 @@ void main() {
     addTearDown(emptyHarness.dbHelper.close);
 
     await tester.pumpWidget(buildApp(overrides: emptyHarness.overrides));
-    await waitForStats(tester, months: 6);
+    await waitForStats(tester);
 
     expect(find.text('Not enough data yet'), findsOneWidget);
     expect(find.byType(BarChart), findsNothing);
@@ -152,7 +152,7 @@ void main() {
       tester.element(find.byType(StatsScreen)),
     );
     bumpDataVersion(container);
-    await waitForStats(tester, months: 6);
+    await waitForStats(tester);
 
     expect(find.text('Not enough data yet'), findsNothing);
     expect(find.text('Total Watched'), findsOneWidget);
@@ -170,12 +170,36 @@ void main() {
     expect(find.byType(BarChart), findsOneWidget);
 
     await tester.ensureVisible(find.text('12M'));
+    final scrollable = find.byType(Scrollable).first;
+    final scrollOffsetBefore =
+        tester.state<ScrollableState>(scrollable).position.pixels;
     await tester.tap(find.text('12M'));
-    await waitForStats(tester, months: 12);
+    await tester.pump();
+    // Instant in-memory slice: never replaces the scroll view with a spinner
+    // and never resets scroll position.
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(BarChart), findsOneWidget);
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      scrollOffsetBefore,
+    );
+    await tester.pumpAndSettle();
 
     final chart = tester.widget<BarChart>(find.byType(BarChart));
     expect(chart.data.barGroups.length, 12);
     expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('6M'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      tester.widget<BarChart>(find.byType(BarChart)).data.barGroups.length,
+      6,
+    );
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      scrollOffsetBefore,
+    );
   });
 
   testWidgets('stats_screen_shows_fallback_caption_when_zero_watched',
@@ -203,7 +227,7 @@ void main() {
     });
 
     await tester.pumpWidget(buildApp(overrides: harness.overrides));
-    await waitForStats(tester, months: 6);
+    await waitForStats(tester);
 
     expect(
       find.text('Based on all entries (no watched entries yet)'),
@@ -211,5 +235,59 @@ void main() {
     );
     expect(find.text('Anime'), findsOneWidget);
     expect(find.text('No watched activity in this period'), findsOneWidget);
+  });
+
+  testWidgets('stats_screen_renders_indonesian_short_month_labels',
+      (tester) async {
+    final harness = await buildHarness(fixedNow: DateTime(2026, 1, 15));
+    addTearDown(harness.dbHelper.close);
+
+    final mediaRepo = MediaRepository(harness.dbHelper);
+    final nowMs = DateTime(2026, 1, 15).millisecondsSinceEpoch;
+    await tester.runAsync(() async {
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'id-oct',
+          mediaType: MediaType.movie,
+          title: 'Film Okt',
+          watchStatus: WatchStatus.watched,
+          watchedDate: '2025-10-10',
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+      );
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'id-dec',
+          mediaType: MediaType.movie,
+          title: 'Film Des',
+          watchStatus: WatchStatus.watched,
+          watchedDate: '2025-12-20',
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+      );
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: harness.overrides,
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          locale: const Locale('id'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const StatsScreen(),
+        ),
+      ),
+    );
+    await waitForStats(tester);
+
+    expect(find.text('Agu'), findsOneWidget);
+    expect(find.text('Okt'), findsOneWidget);
+    expect(find.text('Des'), findsOneWidget);
+    expect(find.text('Aug'), findsNothing);
+    expect(find.text('Oct'), findsNothing);
+    expect(find.text('Dec'), findsNothing);
   });
 }

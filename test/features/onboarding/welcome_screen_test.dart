@@ -40,7 +40,7 @@ void main() {
         final container = ProviderScope.containerOf(tester.element(homeFinder));
         final entriesReady = !container.read(filteredEntriesProvider).isLoading;
         final tagsReady = !container.read(allTagsProvider).isLoading;
-        final statsReady = !container.read(statsSummaryProvider(6)).isLoading;
+        final statsReady = !container.read(statsSummaryProvider(12)).isLoading;
         if (entriesReady && tagsReady && statsReady) {
           break;
         }
