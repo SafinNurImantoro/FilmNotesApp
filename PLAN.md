@@ -459,21 +459,21 @@ e:\Ngulik\FilmNotesApp\
   - `class StatsRepository { Future<StatsSummary> computeStats({int months = 6}); }`
   - `StatsScreen`, `SettingsScreen`, `ManageTagsScreen`.
 
-- [ ] **Step 1: Write failing tests in `test/data/stats_repository_test.dart` and `test/features/stats/stats_screen_test.dart`**
+- [x] **Step 1: Write failing tests in `test/data/stats_repository_test.dart` and `test/features/stats/stats_screen_test.dart`**
   - `stats_scopes_totals_and_monthly_chart_to_watched_only`: seeds `watched`, `watching`, and `want_to_watch` entries; asserts `totalWatched` & `monthlyCounts` exclude non-watched entries, `avgUserRating` averages all rated entries, `totalFavorites`/`totalWithNotes` span all entries.
   - `stats_top_tags_falls_back_to_all_when_zero_watched`: asserts `topTagsFallbackToAll == true` and tags appear.
   - `stats_screen_renders_empty_state_and_chart_with_data`.
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   - Run: `flutter test test/data/stats_repository_test.dart test/features/stats/stats_screen_test.dart`
   - Expected: FAIL.
-- [ ] **Step 3: Implement `StatsRepository`, `StatsScreen`, `ManageTagsScreen`, and `SettingsScreen`**
+- [x] **Step 3: Implement `StatsRepository`, `StatsScreen`, `ManageTagsScreen`, and `SettingsScreen`**
   - `StatsScreen`: summary cards (Total Watched w/ Film vs Series split, Avg Rating, Favorites, Notes), horizontal status distribution bar, Top 5 Tags list (with subtle note when using fallback), `fl_chart` monthly bar chart (toggle 6 / 12 months).
   - `SettingsScreen`: Backup section slots (Google Drive card & local `.zip` buttons wired in Tasks 10–11), Language selector (`system` / `id` / `en`), `Manage Tags` navigation, About section displaying app version and verbatim `tmdbAttribution`.
   - `ManageTagsScreen`: list, add, rename, and delete any tag (including seeded defaults).
-- [ ] **Step 4: Run tests and analyzer**
+- [x] **Step 4: Run tests and analyzer**
   - Run: `flutter test test/data/stats_repository_test.dart test/features/stats/stats_screen_test.dart && flutter analyze`
   - Expected: PASS.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   - `git add lib/data/db/repositories/stats_repository.dart lib/features/stats/ lib/features/settings/ lib/core/providers/app_providers.dart lib/features/shell/main_shell.dart test/data/stats_repository_test.dart test/features/stats/stats_screen_test.dart`
   - `git commit -m "feat: add Stats dashboard, Manage Tags, and Settings with TMDB attribution"`
 
