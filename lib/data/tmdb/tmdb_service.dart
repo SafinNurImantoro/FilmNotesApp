@@ -11,10 +11,14 @@ class TmdbService {
   TmdbService({
     required String apiKey,
     http.Client? client,
+    this.requestTimeout = defaultRequestTimeout,
+    this.imageTimeout = defaultImageTimeout,
   })  : _apiKey = apiKey.trim(),
         _ownsClient = client == null,
         _client = client ?? http.Client();
 
+  static const Duration defaultRequestTimeout = Duration(seconds: 15);
+  static const Duration defaultImageTimeout = Duration(seconds: 15);
   static const String _baseUrl = 'https://api.themoviedb.org/3';
   static const String _posterBaseUrl = 'https://image.tmdb.org/t/p/w500';
   static const String _backdropBaseUrl = 'https://image.tmdb.org/t/p/w780';
@@ -26,6 +30,8 @@ class TmdbService {
   final String _apiKey;
   final bool _ownsClient;
   final http.Client _client;
+  final Duration requestTimeout;
+  final Duration imageTimeout;
 
   bool get isConfigured => _apiKey.isNotEmpty;
 
@@ -171,7 +177,7 @@ class TmdbService {
     }
 
     try {
-      final response = await _client.get(uri);
+      final response = await _client.get(uri).timeout(imageTimeout);
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
         return null;
       }
@@ -215,7 +221,7 @@ class TmdbService {
   }) async {
     final http.Response response;
     try {
-      response = await _client.get(uri);
+      response = await _client.get(uri).timeout(requestTimeout);
     } catch (error) {
       throw TmdbException('$context request failed: ${_sanitizeError(error)}');
     }

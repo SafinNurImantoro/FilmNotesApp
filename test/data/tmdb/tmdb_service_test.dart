@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -495,6 +496,68 @@ void main() {
         await service.downloadImage('https://image.tmdb.org/t/p/w500/ok.png'),
         expectedBytes,
       );
+    });
+
+    test(
+      'searchMulti and fetchDetails throw TmdbException without leaking API key on timeout',
+      () async {
+        const secretApiKey = 'timeout-secret-key-98765';
+        final hangingClient = MockClient((request) {
+          return Completer<http.Response>().future;
+        });
+        final service = TmdbService(
+          apiKey: secretApiKey,
+          client: hangingClient,
+          requestTimeout: const Duration(milliseconds: 50),
+        );
+
+        await expectLater(
+          service.searchMulti('matrix', localeCode: 'en'),
+          throwsA(
+            isA<TmdbException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  allOf(
+                    contains('request failed'),
+                    isNot(contains(secretApiKey)),
+                    isNot(contains('api_key=')),
+                  ),
+                ),
+          ),
+        );
+        await expectLater(
+          service.fetchDetails(603, MediaType.movie, localeCode: 'en'),
+          throwsA(
+            isA<TmdbException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  allOf(
+                    contains('request failed'),
+                    isNot(contains(secretApiKey)),
+                    isNot(contains('api_key=')),
+                  ),
+                ),
+          ),
+        );
+      },
+    );
+
+    test('downloadImage returns null on timeout without throwing', () async {
+      final hangingClient = MockClient((request) {
+        return Completer<http.Response>().future;
+      });
+      final service = TmdbService(
+        apiKey: 'test-key',
+        client: hangingClient,
+        imageTimeout: const Duration(milliseconds: 50),
+      );
+
+      final result = await service.downloadImage(
+        'https://image.tmdb.org/t/p/w500/slow.jpg',
+      );
+      expect(result, isNull);
     });
   });
 }

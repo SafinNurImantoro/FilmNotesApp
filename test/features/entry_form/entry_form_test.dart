@@ -1026,4 +1026,308 @@ void main() {
       expect(find.text('The Dark Knight'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'edit_mode_re_fetches_latest_row_preserving_concurrent_notes_and_favorite',
+    (tester) async {
+      final initial = await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          const MediaEntry(
+            id: 'concurrent-edit-1',
+            tmdbId: 777,
+            mediaType: MediaType.movie,
+            title: 'Original Title',
+            originalTitle: 'Orig Title',
+            releaseYear: 2021,
+            tmdbRating: 7.2,
+            isFavorite: false,
+            notesDeltaJson: '[{"insert":"Old note\\n"}]',
+            notesPlainText: 'Old note',
+            notesUpdatedAt: 1700000001000,
+            createdAt: 1700000000000,
+            updatedAt: 1700000001000,
+          ),
+        ),
+      );
+      expect(initial, isNotNull);
+
+      MediaEntry? saved;
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_concurrent_edit'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => EntryFormScreen(existingEntry: initial),
+                  ),
+                );
+              },
+              child: const Text('Open Edit'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_concurrent_edit')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      // Simulate MyNotesCard 2s debounce auto-save and favorite toggle firing
+      // underneath while EntryFormScreen is open with the stale snapshot.
+      const newDelta = '[{"insert":"Just auto-saved note\\n"}]';
+      const newPlain = 'Just auto-saved note';
+      const newNotesTs = 1700000099000;
+      await tester.runAsync(() async {
+        await mediaRepo.updateNotes(
+          initial!.id,
+          deltaJson: newDelta,
+          plainText: newPlain,
+          updatedAtMs: newNotesTs,
+        );
+        await mediaRepo.toggleFavorite(initial.id, true);
+      });
+
+      await tester.enterText(
+        find.byKey(const Key('entry_title_field')),
+        'Renamed Title',
+      );
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+
+      expect(saved, isNotNull);
+      final persisted = await tester.runAsync(
+        () => mediaRepo.getById(initial!.id),
+      );
+      expect(persisted, isNotNull);
+      expect(persisted!.title, 'Renamed Title');
+      expect(persisted.notesDeltaJson, newDelta);
+      expect(persisted.notesPlainText, newPlain);
+      expect(persisted.notesUpdatedAt, newNotesTs);
+      expect(persisted.isFavorite, isTrue);
+    },
+  );
+
+  testWidgets(
+    'edit_mode_aborts_gracefully_if_entry_was_deleted_while_editing',
+    (tester) async {
+      final initial = await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          const MediaEntry(
+            id: 'deleted-during-edit-1',
+            mediaType: MediaType.movie,
+            title: 'Vanishing Film',
+            createdAt: 1700000000000,
+            updatedAt: 1700000000000,
+          ),
+        ),
+      );
+      MediaEntry? saved = initial;
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_deleted_edit'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => EntryFormScreen(existingEntry: initial),
+                  ),
+                );
+              },
+              child: const Text('Open Edit'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_deleted_edit')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.runAsync(() => mediaRepo.deleteEntry(initial!.id));
+
+      await tester.enterText(
+        find.byKey(const Key('entry_title_field')),
+        'Should Not Resurrect',
+      );
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+
+      expect(saved, isNull);
+      expect(await tester.runAsync(() => mediaRepo.getById(initial!.id)), isNull);
+      expect(await tester.runAsync(() => mediaRepo.countEntries()), 0);
+    },
+  );
+
+  testWidgets(
+    'edit_mode_evicts_replaced_poster_from_image_cache',
+    (tester) async {
+      final imageRed = img.Image(width: 40, height: 60);
+      img.fill(imageRed, color: img.ColorRgb8(220, 40, 40));
+      final redPng = Uint8List.fromList(img.encodePng(imageRed));
+
+      final imageBlue = img.Image(width: 40, height: 60);
+      img.fill(imageBlue, color: img.ColorRgb8(40, 90, 220));
+      final bluePng = Uint8List.fromList(img.encodePng(imageBlue));
+
+      final posterFilename = await tester.runAsync(
+        () => posterStorage.savePosterBytes('cache-edit-1', redPng),
+      );
+      final posterFile = posterStorage.resolveFile(posterFilename)!;
+      final existing = await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          MediaEntry(
+            id: 'cache-edit-1',
+            mediaType: MediaType.movie,
+            title: 'Cached Poster Movie',
+            posterPath: posterFilename,
+            createdAt: 1700000000000,
+            updatedAt: 1700000000000,
+          ),
+        ),
+      );
+
+      final imageCache = PaintingBinding.instance.imageCache;
+      imageCache.clear();
+      imageCache.clearLiveImages();
+
+      MediaEntry? saved;
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_cache_edit'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => EntryFormScreen(
+                      existingEntry: existing,
+                      pickPosterBytes: () async => bluePng,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open Edit'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_cache_edit')));
+      await waitForAsync(tester, maxTicks: 10);
+
+      // Confirm the original FileImage is cached before replacement.
+      expect(imageCache.containsKey(FileImage(posterFile)), isTrue);
+
+      await tester.tap(find.byKey(const Key('entry_pick_poster_button')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 20);
+
+      expect(saved, isNotNull);
+      expect(saved!.posterPath, posterFilename);
+      expect(imageCache.containsKey(FileImage(posterFile)), isFalse);
+    },
+  );
+
+  testWidgets(
+    'tmdb_search_keyboard_submit_triggers_immediately_without_debounce_wait',
+    (tester) async {
+      final tmdb = _FakeTmdbService(
+        searchHandler: (query, _) async => const <TmdbSearchItem>[
+          TmdbSearchItem(
+            tmdbId: 335984,
+            mediaType: MediaType.movie,
+            title: 'Blade Runner 2049',
+            releaseYear: 2017,
+            tmdbRating: 8.0,
+          ),
+        ],
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: tmdb,
+        home: const TmdbSearchScreen(),
+      );
+
+      final searchField = find.byKey(const Key('tmdb_search_field'));
+      await tester.tap(searchField);
+      await tester.enterText(searchField, 'Blade Runner');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      // Assert immediately without advancing fake clock past the 400ms debounce.
+      await tester.pump();
+      expect(tmdb.searchQueries, <String>['Blade Runner']);
+
+      await waitForAsync(tester, maxTicks: 10);
+      expect(find.text('Blade Runner 2049'), findsOneWidget);
+
+      // Ensure the cancelled debounce timer does not trigger a duplicate search.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+      expect(tmdb.searchQueries, <String>['Blade Runner']);
+    },
+  );
+
+  testWidgets(
+    'tmdb_search_error_state_shows_retry_button_that_reruns_search',
+    (tester) async {
+      var shouldFail = true;
+      final tmdb = _FakeTmdbService(
+        searchHandler: (query, _) async {
+          if (shouldFail) {
+            throw const TmdbException('Network failure');
+          }
+          return const <TmdbSearchItem>[
+            TmdbSearchItem(
+              tmdbId: 680,
+              mediaType: MediaType.movie,
+              title: 'Pulp Fiction',
+              releaseYear: 1994,
+              tmdbRating: 8.5,
+            ),
+          ];
+        },
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: tmdb,
+        home: const TmdbSearchScreen(),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('tmdb_search_field')),
+        'Pulp Fiction',
+      );
+      await tester.pump(const Duration(milliseconds: 450));
+      await waitForAsync(tester, maxTicks: 10);
+
+      expect(
+        find.text('Gagal mencari di TMDB. Coba lagi atau tambah manual.'),
+        findsOneWidget,
+      );
+      final retryButton = find.byKey(const Key('tmdb_search_retry_button'));
+      expect(retryButton, findsOneWidget);
+
+      shouldFail = false;
+      await tester.tap(retryButton);
+      await waitForAsync(tester, maxTicks: 10);
+
+      expect(tmdb.searchQueries, <String>['Pulp Fiction', 'Pulp Fiction']);
+      expect(find.text('Pulp Fiction'), findsWidgets);
+      expect(find.byKey(const Key('tmdb_result_movie_680')), findsOneWidget);
+    },
+  );
 }

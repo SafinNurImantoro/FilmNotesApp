@@ -362,40 +362,72 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
 
+      MediaEntry? latest;
+      if (_isEdit) {
+        latest = await mediaRepo.getById(existing!.id);
+        if (latest == null) {
+          messenger?.hideCurrentSnackBar();
+          messenger?.showSnackBar(
+            SnackBar(content: Text(l10n.homeEmptyTitle)),
+          );
+          if (mounted) {
+            setState(() {
+              _isSaving = false;
+            });
+            Navigator.of(context).pop(null);
+          }
+          return;
+        }
+      }
+
+      final finalPosterPath =
+          _isEdit && snapPickedPosterBytes == null && !snapPosterRemoved
+          ? latest!.posterPath
+          : posterPath;
+
       final entry = MediaEntry(
         id: entryId,
-        tmdbId: _isEdit ? existing!.tmdbId : prefill?.tmdbId,
+        tmdbId: _isEdit ? latest!.tmdbId : prefill?.tmdbId,
         mediaType: snapMediaType,
         title: snapTitle,
         originalTitle: _isEdit
-            ? existing!.originalTitle
+            ? latest!.originalTitle
             : prefill?.originalTitle,
         releaseYear: snapYear,
         runtimeMinutes: snapRuntime,
         synopsis: snapSynopsis.isEmpty ? null : snapSynopsis,
-        posterPath: posterPath,
-        backdropPath: backdropPath,
-        tmdbRating: _isEdit ? existing!.tmdbRating : prefill?.tmdbRating,
+        posterPath: finalPosterPath,
+        backdropPath: _isEdit ? latest!.backdropPath : backdropPath,
+        tmdbRating: _isEdit ? latest!.tmdbRating : prefill?.tmdbRating,
         userRating: snapUserRating,
         watchStatus: snapWatchStatus,
-        isFavorite: _isEdit ? existing!.isFavorite : false,
+        isFavorite: _isEdit ? latest!.isFavorite : false,
         watchedDate: snapWatchedDateIso,
-        notesDeltaJson: _isEdit ? existing!.notesDeltaJson : null,
-        notesPlainText: _isEdit ? existing!.notesPlainText : null,
-        notesUpdatedAt: _isEdit ? existing!.notesUpdatedAt : null,
-        createdAt: _isEdit ? existing!.createdAt : nowMs,
+        notesDeltaJson: _isEdit ? latest!.notesDeltaJson : null,
+        notesPlainText: _isEdit ? latest!.notesPlainText : null,
+        notesUpdatedAt: _isEdit ? latest!.notesUpdatedAt : null,
+        createdAt: _isEdit ? latest!.createdAt : nowMs,
         updatedAt: nowMs,
       );
 
       final saved = await mediaRepo.upsertEntry(entry, tagIds: tagIds);
 
       // Best-effort cleanup of replaced or removed poster file after DB commit.
-      if (oldPosterPath != null && oldPosterPath != posterPath) {
+      if (oldPosterPath != null && oldPosterPath != finalPosterPath) {
         try {
           await posterStorage.deleteFile(oldPosterPath);
         } catch (_) {
           // Never fail a completed metadata save due to file cleanup errors.
         }
+      }
+
+      // Evict cached FileImage entries so replaced/re-added posters sharing
+      // the <entryId>_poster.jpg filename refresh immediately in the UI.
+      if (finalPosterPath != null) {
+        await _evictPosterCache(posterStorage, finalPosterPath);
+      }
+      if (oldPosterPath != null && oldPosterPath != finalPosterPath) {
+        await _evictPosterCache(posterStorage, oldPosterPath);
       }
 
       bumpDataVersion(container);
@@ -423,6 +455,19 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
           _isSaving = false;
         });
       }
+    }
+  }
+
+  Future<void> _evictPosterCache(
+    PosterStorageService posterStorage,
+    String relativePath,
+  ) async {
+    final file = posterStorage.resolveFile(relativePath);
+    if (file == null) return;
+    try {
+      await FileImage(file).evict();
+    } catch (_) {
+      // Cache eviction is best-effort and must not fail a completed save.
     }
   }
 

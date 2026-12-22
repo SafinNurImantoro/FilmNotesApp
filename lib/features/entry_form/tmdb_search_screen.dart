@@ -88,6 +88,15 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
     });
   }
 
+  void _onQuerySubmitted(String value) {
+    _debounceTimer?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return;
+    }
+    _performSearch(trimmed);
+  }
+
   void _clearQuery() {
     _debounceTimer?.cancel();
     _searchController.clear();
@@ -302,6 +311,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                 controller: _searchController,
                 enabled: isConfigured && !_isOffline,
                 onChanged: _onQueryChanged,
+                onSubmitted: _onQuerySubmitted,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: l10n.entrySearchTmdbHint,
@@ -379,6 +389,14 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
         message: l10n.entrySearchError,
         actionLabel: l10n.entryAddManual,
         onAction: _openManualForm,
+        secondaryActionKey: const Key('tmdb_search_retry_button'),
+        secondaryActionLabel: l10n.actionRetry,
+        onSecondaryAction: () {
+          final trimmed = _searchController.text.trim();
+          if (trimmed.isNotEmpty) {
+            _performSearch(trimmed);
+          }
+        },
       );
     }
 
@@ -686,12 +704,18 @@ class _CenteredMessageState extends StatelessWidget {
     required this.message,
     required this.actionLabel,
     required this.onAction,
+    this.secondaryActionKey,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   final IconData icon;
   final String message;
   final String actionLabel;
   final VoidCallback onAction;
+  final Key? secondaryActionKey;
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -712,10 +736,24 @@ class _CenteredMessageState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: onAction,
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(actionLabel),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                if (secondaryActionLabel != null && onSecondaryAction != null)
+                  OutlinedButton.icon(
+                    key: secondaryActionKey,
+                    onPressed: onSecondaryAction,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(secondaryActionLabel!),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(actionLabel),
+                ),
+              ],
             ),
           ],
         ),
