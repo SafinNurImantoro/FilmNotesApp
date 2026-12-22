@@ -116,6 +116,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionConfirm => 'Confirm';
 
   @override
+  String get actionRetry => 'Retry';
+
+  @override
   String detailMinutes(int minutes) {
     return '$minutes min';
   }
@@ -239,6 +242,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get entryImageDownloadFailed =>
       'Entry saved, but poster/backdrop could not be downloaded.';
+
+  @override
+  String get entryPosterSaveFailed =>
+      'Entry saved, but the selected poster could not be processed.';
 
   @override
   String get entryTagNameHint => 'New tag name';

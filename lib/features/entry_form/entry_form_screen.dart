@@ -53,6 +53,8 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   bool _isSaving = false;
 
   bool get _isEdit => widget.existingEntry != null;
+  bool get _isTmdbLinked =>
+      _isEdit ? widget.existingEntry!.tmdbId != null : widget.prefillTmdb != null;
 
   @override
   void initState() {
@@ -239,6 +241,27 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     final existing = widget.existingEntry;
     final prefill = widget.prefillTmdb;
 
+    // Snapshot form state before any async gap so in-flight edits cannot
+    // corrupt or blank out the submitted entry.
+    final snapTitle = _titleController.text.trim();
+    final snapYear = _parseOptionalInt(_yearController.text);
+    final snapRuntime = _parseOptionalInt(_runtimeController.text);
+    final snapSynopsis = _synopsisController.text.trim();
+    final snapMediaType = _mediaType;
+    final snapWatchStatus = _watchStatus;
+    final snapUserRating = _userRating;
+    final snapWatchedDateIso = _watchedDate == null
+        ? null
+        : _formatIsoDate(_watchedDate!);
+    final snapPickedPosterBytes = _pickedPosterBytes;
+    final snapPosterRemoved = _posterRemoved;
+    final snapSelectedTagNames = <String>[
+      for (final key in _selectedTagKeys)
+        if (_availableTags[key] != null &&
+            _availableTags[key]!.trim().isNotEmpty)
+          _availableTags[key]!,
+    ];
+
     setState(() {
       _isSaving = true;
     });
@@ -247,9 +270,26 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       if (!_isEdit && prefill != null) {
         final duplicate = await mediaRepo.findByTmdb(
           prefill.tmdbId,
-          _mediaType,
+          prefill.mediaType,
         );
         if (duplicate != null) {
+          messenger?.hideCurrentSnackBar();
+          messenger?.showSnackBar(
+            SnackBar(content: Text(l10n.entryDuplicateExists)),
+          );
+          if (mounted) {
+            setState(() {
+              _isSaving = false;
+            });
+          }
+          return;
+        }
+      } else if (_isEdit && existing!.tmdbId != null) {
+        final duplicate = await mediaRepo.findByTmdb(
+          existing.tmdbId!,
+          snapMediaType,
+        );
+        if (duplicate != null && duplicate.id != existing.id) {
           messenger?.hideCurrentSnackBar();
           messenger?.showSnackBar(
             SnackBar(content: Text(l10n.entryDuplicateExists)),
@@ -267,31 +307,30 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       final oldPosterPath = existing?.posterPath;
       String? posterPath = _isEdit ? existing!.posterPath : null;
       String? backdropPath = _isEdit ? existing!.backdropPath : null;
-      var imageDownloadFailed = false;
+      var galleryPosterFailed = false;
+      var tmdbImageDownloadFailed = false;
 
-      if (_pickedPosterBytes != null) {
+      if (snapPickedPosterBytes != null) {
         try {
           posterPath = await posterStorage.savePosterBytes(
             entryId,
-            _pickedPosterBytes!,
+            snapPickedPosterBytes,
           );
-        } on PosterProcessingException {
-          imageDownloadFailed = true;
         } catch (_) {
-          imageDownloadFailed = true;
+          galleryPosterFailed = true;
         }
-      } else if (_posterRemoved) {
+      } else if (snapPosterRemoved) {
         posterPath = null;
       } else if (!_isEdit && prefill?.posterUrl != null) {
         final bytes = await tmdbService.downloadImage(prefill!.posterUrl!);
         if (bytes == null) {
-          imageDownloadFailed = true;
+          tmdbImageDownloadFailed = true;
           posterPath = null;
         } else {
           try {
             posterPath = await posterStorage.savePosterBytes(entryId, bytes);
           } catch (_) {
-            imageDownloadFailed = true;
+            tmdbImageDownloadFailed = true;
             posterPath = null;
           }
         }
@@ -300,7 +339,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       if (!_isEdit && prefill?.backdropUrl != null) {
         final bytes = await tmdbService.downloadImage(prefill!.backdropUrl!);
         if (bytes == null) {
-          imageDownloadFailed = true;
+          tmdbImageDownloadFailed = true;
           backdropPath = null;
         } else {
           try {
@@ -309,47 +348,38 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
               bytes,
             );
           } catch (_) {
-            imageDownloadFailed = true;
+            tmdbImageDownloadFailed = true;
             backdropPath = null;
           }
         }
       }
 
       final tagIds = <int>[];
-      for (final key in _selectedTagKeys) {
-        final displayName = _availableTags[key];
-        if (displayName == null || displayName.trim().isEmpty) continue;
+      for (final displayName in snapSelectedTagNames) {
         final tag = await tagRepo.getOrCreateTag(displayName);
         tagIds.add(tag.id);
       }
 
-      final trimmedTitle = _titleController.text.trim();
-      final releaseYear = _parseOptionalInt(_yearController.text);
-      final runtimeMinutes = _parseOptionalInt(_runtimeController.text);
-      final synopsisText = _synopsisController.text.trim();
-      final watchedDateIso = _watchedDate == null
-          ? null
-          : _formatIsoDate(_watchedDate!);
       final nowMs = DateTime.now().millisecondsSinceEpoch;
 
       final entry = MediaEntry(
         id: entryId,
         tmdbId: _isEdit ? existing!.tmdbId : prefill?.tmdbId,
-        mediaType: _mediaType,
-        title: trimmedTitle,
+        mediaType: snapMediaType,
+        title: snapTitle,
         originalTitle: _isEdit
             ? existing!.originalTitle
             : prefill?.originalTitle,
-        releaseYear: releaseYear,
-        runtimeMinutes: runtimeMinutes,
-        synopsis: synopsisText.isEmpty ? null : synopsisText,
+        releaseYear: snapYear,
+        runtimeMinutes: snapRuntime,
+        synopsis: snapSynopsis.isEmpty ? null : snapSynopsis,
         posterPath: posterPath,
         backdropPath: backdropPath,
         tmdbRating: _isEdit ? existing!.tmdbRating : prefill?.tmdbRating,
-        userRating: _userRating,
-        watchStatus: _watchStatus,
+        userRating: snapUserRating,
+        watchStatus: snapWatchStatus,
         isFavorite: _isEdit ? existing!.isFavorite : false,
-        watchedDate: watchedDateIso,
+        watchedDate: snapWatchedDateIso,
         notesDeltaJson: _isEdit ? existing!.notesDeltaJson : null,
         notesPlainText: _isEdit ? existing!.notesPlainText : null,
         notesUpdatedAt: _isEdit ? existing!.notesUpdatedAt : null,
@@ -370,7 +400,12 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
 
       bumpDataVersion(container);
 
-      if (imageDownloadFailed) {
+      if (galleryPosterFailed) {
+        messenger?.hideCurrentSnackBar();
+        messenger?.showSnackBar(
+          SnackBar(content: Text(l10n.entryPosterSaveFailed)),
+        );
+      } else if (tmdbImageDownloadFailed) {
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
           SnackBar(content: Text(l10n.entryImageDownloadFailed)),
@@ -568,6 +603,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                 TextFormField(
                   key: const Key('entry_title_field'),
                   controller: _titleController,
+                  enabled: !_isSaving,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     labelText: l10n.entryFieldTitle,
@@ -589,7 +625,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                     ChoiceChip(
                       label: Text(l10n.filterMovie),
                       selected: _mediaType == MediaType.movie,
-                      onSelected: _isSaving
+                      onSelected: (_isSaving || _isTmdbLinked)
                           ? null
                           : (_) => setState(() {
                               _mediaType = MediaType.movie;
@@ -598,7 +634,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                     ChoiceChip(
                       label: Text(l10n.filterSeries),
                       selected: _mediaType == MediaType.series,
-                      onSelected: _isSaving
+                      onSelected: (_isSaving || _isTmdbLinked)
                           ? null
                           : (_) => setState(() {
                               _mediaType = MediaType.series;
@@ -700,6 +736,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                     final yearField = TextFormField(
                       key: const Key('entry_year_field'),
                       controller: _yearController,
+                      enabled: !_isSaving,
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
@@ -719,6 +756,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                     final runtimeField = TextFormField(
                       key: const Key('entry_runtime_field'),
                       controller: _runtimeController,
+                      enabled: !_isSaving,
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
@@ -793,6 +831,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                     final tagInput = TextField(
                       key: const Key('entry_new_tag_field'),
                       controller: _newTagController,
+                      enabled: !_isSaving,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _addInlineTag(),
                       decoration: InputDecoration(
@@ -834,6 +873,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                 TextFormField(
                   key: const Key('entry_synopsis_field'),
                   controller: _synopsisController,
+                  enabled: !_isSaving,
                   minLines: 3,
                   maxLines: 6,
                   decoration: InputDecoration(

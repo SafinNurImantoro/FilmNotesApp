@@ -299,6 +299,12 @@ abstract class AppLocalizations {
   /// **'Confirm'**
   String get actionConfirm;
 
+  /// No description provided for @actionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get actionRetry;
+
   /// No description provided for @detailMinutes.
   ///
   /// In en, this message translates to:
@@ -526,6 +532,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Entry saved, but poster/backdrop could not be downloaded.'**
   String get entryImageDownloadFailed;
+
+  /// No description provided for @entryPosterSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry saved, but the selected poster could not be processed.'**
+  String get entryPosterSaveFailed;
 
   /// No description provided for @entryTagNameHint.
   ///

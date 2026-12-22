@@ -41,6 +41,7 @@
   "actionCancel": "Cancel",
   "actionSave": "Save",
   "actionConfirm": "Confirm",
+  "actionRetry": "Retry",
   "detailMinutes": "{minutes} min",
   "@detailMinutes": {
     "placeholders": {
@@ -100,6 +101,7 @@
   "entrySearchError": "Failed to search TMDB. Please try again or add manually.",
   "entryDetailsError": "Failed to load details from TMDB.",
   "entryImageDownloadFailed": "Entry saved, but poster/backdrop could not be downloaded.",
+  "entryPosterSaveFailed": "Entry saved, but the selected poster could not be processed.",
   "entryTagNameHint": "New tag name",
   "entryInvalidYear": "Enter a valid 4-digit year",
   "entryInvalidRuntime": "Enter a positive number of minutes",

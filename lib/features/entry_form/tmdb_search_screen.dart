@@ -50,14 +50,21 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
     super.dispose();
   }
 
-  Future<void> _checkConnectivity() async {
+  Future<void> _checkConnectivity({bool retrySearchIfOnline = false}) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final check = container.read(connectivityCheckerProvider);
     final online = await check();
     if (!mounted) return;
+    final wasOffline = _isOffline;
     setState(() {
       _isOffline = !online;
     });
+    if (retrySearchIfOnline && online && (wasOffline || !_hasSearched)) {
+      final trimmed = _searchController.text.trim();
+      if (trimmed.isNotEmpty) {
+        await _performSearch(trimmed);
+      }
+    }
   }
 
   void _onQueryChanged(String value) {
@@ -335,6 +342,10 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                 message: l10n.entryOfflineBanner,
                 actionLabel: l10n.entryAddManual,
                 onAction: _openManualForm,
+                secondaryActionKey: const Key('tmdb_retry_button'),
+                secondaryActionLabel: l10n.actionRetry,
+                onSecondaryAction: () =>
+                    _checkConnectivity(retrySearchIfOnline: true),
               ),
             Expanded(
               child: _buildBody(
@@ -600,12 +611,18 @@ class _InfoBanner extends StatelessWidget {
     required this.message,
     required this.actionLabel,
     required this.onAction,
+    this.secondaryActionKey,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   final IconData icon;
   final String message;
   final String actionLabel;
   final VoidCallback onAction;
+  final Key? secondaryActionKey;
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -638,13 +655,23 @@ class _InfoBanner extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ElevatedButton.icon(
-                onPressed: onAction,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: Text(actionLabel),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                ElevatedButton.icon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(actionLabel),
+                ),
+                if (secondaryActionLabel != null && onSecondaryAction != null)
+                  OutlinedButton.icon(
+                    key: secondaryActionKey,
+                    onPressed: onSecondaryAction,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(secondaryActionLabel!),
+                  ),
+              ],
             ),
           ],
         ),

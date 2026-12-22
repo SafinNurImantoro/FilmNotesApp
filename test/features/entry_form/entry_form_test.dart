@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -786,4 +787,243 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'tmdb_linked_form_locks_media_type_chips_and_rejects_duplicate_on_save',
+    (tester) async {
+      await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          const MediaEntry(
+            id: 'dup-save-1',
+            tmdbId: 550,
+            mediaType: MediaType.movie,
+            title: 'Fight Club',
+            releaseYear: 1999,
+            createdAt: 1700000000000,
+            updatedAt: 1700000000000,
+          ),
+        ),
+      );
+
+      const prefill = TmdbDetails(
+        tmdbId: 550,
+        mediaType: MediaType.movie,
+        title: 'Fight Club',
+        releaseYear: 1999,
+        canonicalTags: <String>['Drama'],
+      );
+
+      final container = await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: const EntryFormScreen(prefillTmdb: prefill),
+      );
+
+      // MediaType choice chips must be disabled for TMDB prefill.
+      final movieChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Film'),
+      );
+      final seriesChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Series'),
+      );
+      expect(movieChip.onSelected, isNull);
+      expect(seriesChip.onSelected, isNull);
+
+      // Saving an already-existing (tmdbId, mediaType) is rejected with snackbar.
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 10);
+
+      expect(
+        find.text('Judul TMDB ini sudah ada di koleksi.'),
+        findsOneWidget,
+      );
+      expect(await tester.runAsync(() => mediaRepo.countEntries()), 1);
+      expect(container.read(dataVersionProvider), 0);
+
+      // Edit mode on a TMDB-linked entry also disables MediaType chips.
+      final existing = await tester.runAsync(
+        () => mediaRepo.getById('dup-save-1'),
+      );
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: EntryFormScreen(existingEntry: existing),
+      );
+
+      final editMovieChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Film'),
+      );
+      final editSeriesChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Series'),
+      );
+      expect(editMovieChip.onSelected, isNull);
+      expect(editSeriesChip.onSelected, isNull);
+    },
+  );
+
+  testWidgets(
+    'save_snapshots_form_fields_before_async_image_download',
+    (tester) async {
+      final downloadCompleter = Completer<Uint8List?>();
+      final tmdb = _FakeTmdbService(
+        downloadHandler: (_) => downloadCompleter.future,
+      );
+      MediaEntry? saved;
+
+      const prefill = TmdbDetails(
+        tmdbId: 27205,
+        mediaType: MediaType.movie,
+        title: 'Inception',
+        releaseYear: 2010,
+        posterUrl: 'https://image.tmdb.org/t/p/w500/inception.jpg',
+        canonicalTags: <String>['Sci-Fi'],
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: tmdb,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_snapshot'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => const EntryFormScreen(prefillTmdb: prefill),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_snapshot')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await tester.pump();
+
+      // While downloadImage is in flight, mutate the underlying title controller
+      // and verify the text field is disabled during save.
+      final titleField = tester.widget<TextFormField>(
+        find.byKey(const Key('entry_title_field')),
+      );
+      expect(titleField.enabled, isFalse);
+      titleField.controller!.clear();
+      await tester.pump();
+
+      downloadCompleter.complete(null);
+      await waitForAsync(tester, maxTicks: 15);
+
+      expect(saved, isNotNull);
+      expect(saved!.title, 'Inception');
+      expect(saved!.releaseYear, 2010);
+      expect(saved!.posterPath, isNull);
+    },
+  );
+
+  testWidgets(
+    'corrupt_gallery_poster_saves_metadata_and_shows_poster_save_failed_snackbar',
+    (tester) async {
+      final corruptBytes = Uint8List.fromList(<int>[1, 2, 3, 4, 5]);
+      MediaEntry? saved;
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_corrupt'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => EntryFormScreen(
+                      pickPosterBytes: () async => corruptBytes,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_corrupt')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.enterText(
+        find.byKey(const Key('entry_title_field')),
+        'Memento',
+      );
+      await tester.tap(find.byKey(const Key('entry_pick_poster_button')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+
+      expect(saved, isNotNull);
+      expect(saved!.title, 'Memento');
+      expect(saved!.posterPath, isNull);
+      expect(
+        find.text(
+          'Tontonan tersimpan, namun poster yang dipilih gagal diproses.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Tontonan tersimpan, namun poster/backdrop gagal diunduh.'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'tmdb_search_offline_banner_retry_recovers_and_enables_search',
+    (tester) async {
+      var isOnline = false;
+      final tmdb = _FakeTmdbService(
+        searchHandler: (query, _) async => const <TmdbSearchItem>[
+          TmdbSearchItem(
+            tmdbId: 155,
+            mediaType: MediaType.movie,
+            title: 'The Dark Knight',
+            releaseYear: 2008,
+            tmdbRating: 8.5,
+          ),
+        ],
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: tmdb,
+        connectivityChecker: () async => isOnline,
+        home: const TmdbSearchScreen(),
+      );
+
+      expect(find.byKey(const Key('tmdb_offline_banner')), findsOneWidget);
+      final retryButton = find.byKey(const Key('tmdb_retry_button'));
+      expect(retryButton, findsOneWidget);
+      expect(find.text('Coba Lagi'), findsOneWidget);
+
+      // Connectivity recovers; tapping Retry clears banner and enables search.
+      isOnline = true;
+      await tester.tap(retryButton);
+      await waitForAsync(tester, maxTicks: 10);
+
+      expect(find.byKey(const Key('tmdb_offline_banner')), findsNothing);
+      final searchField = find.byKey(const Key('tmdb_search_field'));
+      expect(tester.widget<TextField>(searchField).enabled, isTrue);
+
+      await tester.enterText(searchField, 'Dark Knight');
+      await tester.pump(const Duration(milliseconds: 450));
+      await waitForAsync(tester, maxTicks: 10);
+
+      expect(tmdb.searchQueries, <String>['Dark Knight']);
+      expect(find.text('The Dark Knight'), findsOneWidget);
+    },
+  );
 }

@@ -116,6 +116,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get actionConfirm => 'Konfirmasi';
 
   @override
+  String get actionRetry => 'Coba Lagi';
+
+  @override
   String detailMinutes(int minutes) {
     return '$minutes mnt';
   }
@@ -239,6 +242,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get entryImageDownloadFailed =>
       'Tontonan tersimpan, namun poster/backdrop gagal diunduh.';
+
+  @override
+  String get entryPosterSaveFailed =>
+      'Tontonan tersimpan, namun poster yang dipilih gagal diproses.';
 
   @override
   String get entryTagNameHint => 'Nama tag baru';

@@ -41,6 +41,7 @@
   "actionCancel": "Batal",
   "actionSave": "Simpan",
   "actionConfirm": "Konfirmasi",
+  "actionRetry": "Coba Lagi",
   "detailMinutes": "{minutes} mnt",
   "@detailMinutes": {
     "placeholders": {
@@ -100,6 +101,7 @@
   "entrySearchError": "Gagal mencari di TMDB. Coba lagi atau tambah manual.",
   "entryDetailsError": "Gagal memuat detail dari TMDB.",
   "entryImageDownloadFailed": "Tontonan tersimpan, namun poster/backdrop gagal diunduh.",
+  "entryPosterSaveFailed": "Tontonan tersimpan, namun poster yang dipilih gagal diproses.",
   "entryTagNameHint": "Nama tag baru",
   "entryInvalidYear": "Masukkan tahun 4 digit yang valid",
   "entryInvalidRuntime": "Masukkan durasi positif (menit)",
