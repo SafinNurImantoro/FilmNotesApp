@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:path/path.dart' as p;
 import 'package:scenema/data/backup/backup_archive_service.dart';
 import 'package:scenema/data/backup/backup_coordinator.dart';
 import 'package:scenema/data/backup/backup_models.dart';
 import 'package:scenema/data/backup/cloud_backup_client.dart';
+import 'package:scenema/data/backup/google_drive_backup_service.dart';
 import 'package:scenema/data/db/database_helper.dart';
 import 'package:scenema/data/db/models/media_entry.dart';
 import 'package:scenema/data/db/repositories/media_repository.dart';
@@ -195,11 +197,23 @@ void main() {
 
       expect(outcome, DriveConnectOutcome.remoteAvailableForEmptyLocal);
       expect(fakeCloud.uploadCalls, 0);
-      expect(coordinator.state.accountEmail, 'safin@example.com');
-      expect(coordinator.state.isConnected, isTrue);
-      expect(coordinator.state.lastRemoteBackup?.entryCount, 12);
-      expect(coordinator.state.lastRemoteBackup?.hasPrevBackup, isTrue);
-      expect(prefs.getString('drive_account_email'), 'safin@example.com');
+      expect(coordinator.state.accountEmail, isNull);
+      expect(coordinator.state.isConnected, isFalse);
+      expect(coordinator.pendingRemoteBackup?.entryCount, 12);
+      expect(coordinator.pendingRemoteBackup?.hasPrevBackup, isTrue);
+      expect(prefs.getString('drive_account_email'), isNull);
+
+      // Cancelling the empty-local offer signs out without persisting account
+      // or arming auto-backup.
+      await coordinator.cancelPendingConnect();
+      expect(fakeCloud.signOutCalls, 1);
+      expect(fakeCloud.uploadCalls, 0);
+      expect(coordinator.state.accountEmail, isNull);
+      expect(prefs.getString('drive_account_email'), isNull);
+      expect(coordinator.pendingRemoteBackup, isNull);
+      coordinator.notifyDataChanged();
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(fakeCloud.uploadCalls, 0);
     },
   );
 
@@ -387,6 +401,250 @@ void main() {
       expect(manualOk, isTrue);
       expect(fakeCloud.uploadCalls, 2);
       expect(coordinator.isAutoBackupDeferred, isFalse);
+      expect(prefs.getBool('drive_auto_backup_deferred'), isFalse);
+    },
+  );
+
+  test(
+    'post_local_import_deferral_persists_across_restart_until_backupNow',
+    () async {
+      final srcDir = Directory(p.join(tempDir.path, 'import_restart_src'));
+      final srcDbHelper = DatabaseHelper(
+        dbPath: p.join(srcDir.path, 'scenema.db'),
+        databaseFactory: databaseFactoryFfi,
+      );
+      final srcRepo = MediaRepository(srcDbHelper);
+      final srcPosters = PosterStorageService(
+        postersDirPath: p.join(srcDir.path, 'posters'),
+      );
+      final srcService = BackupArchiveService(
+        databaseHelper: srcDbHelper,
+        mediaRepository: srcRepo,
+        posterStorageService: srcPosters,
+        getTempDir: () async => cacheDir,
+        validationDatabaseFactory: databaseFactoryFfi,
+      );
+      await srcRepo.upsertEntry(_makeEntry(id: 'r-1', title: 'Memento'));
+      final zipPath = p.join(tempDir.path, 'restart_import.zip');
+      await srcService.buildBackupZip(outputPath: zipPath, appVersion: '1.0.0');
+      await srcDbHelper.close();
+
+      await mediaRepo.upsertEntry(_makeEntry(id: 'o-1', title: 'Prestige'));
+      final firstCoordinator = createCoordinator(
+        debounceDuration: const Duration(milliseconds: 30),
+        minUploadInterval: Duration.zero,
+      );
+      await firstCoordinator.connectAccount();
+      expect(fakeCloud.uploadCalls, 1);
+
+      final staged = await archiveService.stageAndValidateZip(zipPath);
+      await firstCoordinator.restoreFromLocalZip(staged);
+      expect(firstCoordinator.state.isAutoBackupDeferred, isTrue);
+      expect(prefs.getBool('drive_auto_backup_deferred'), isTrue);
+      firstCoordinator.dispose();
+
+      // Recreate coordinator from the same SharedPreferences (simulated restart).
+      final restarted = createCoordinator(
+        debounceDuration: const Duration(milliseconds: 30),
+        minUploadInterval: Duration.zero,
+      );
+      addTearDown(restarted.dispose);
+      expect(restarted.state.isAutoBackupDeferred, isTrue);
+      await restarted.init();
+      restarted.notifyDataChanged();
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(fakeCloud.uploadCalls, 1);
+      expect(restarted.state.pendingBackup, isFalse);
+
+      // Manual Backup Now clears persisted deferral and uploads.
+      expect(await restarted.backupNow(), isTrue);
+      expect(restarted.state.isAutoBackupDeferred, isFalse);
+      expect(prefs.getBool('drive_auto_backup_deferred'), isFalse);
+      expect(fakeCloud.uploadCalls, 2);
+    },
+  );
+
+  test(
+    'init_silent_null_marks_needsReconnect_only_when_online',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'drive_account_email': 'safin@example.com',
+        'drive_pending_backup': true,
+      });
+      prefs = await SharedPreferences.getInstance();
+      fakeCloud.silentEmail = null;
+
+      // Offline cold start must not show a false session-expired banner.
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.none];
+      final offlineCoord = createCoordinator();
+      addTearDown(offlineCoord.dispose);
+      await offlineCoord.init();
+      expect(offlineCoord.state.needsReconnect, isFalse);
+      expect(offlineCoord.state.pendingBackup, isTrue);
+
+      // Online cold start with missing silent auth marks needsReconnect.
+      connectivityResults = <ConnectivityResult>[ConnectivityResult.wifi];
+      final onlineCoord = createCoordinator();
+      addTearDown(onlineCoord.dispose);
+      await onlineCoord.init();
+      expect(onlineCoord.state.needsReconnect, isTrue);
+      expect(onlineCoord.state.pendingBackup, isTrue);
+      expect(onlineCoord.state.isConnected, isFalse);
+    },
+  );
+
+  test(
+    'reconnect_same_expired_account_skips_conflict_while_different_account_prompts',
+    () async {
+      await mediaRepo.upsertEntry(_makeEntry(id: 'loc-1', title: 'Dune'));
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'drive_account_email': 'Safin@Example.com',
+        'drive_pending_backup': true,
+      });
+      prefs = await SharedPreferences.getInstance();
+      fakeCloud.throwAuthExpiredOnSilent = true;
+      fakeCloud.remoteLatest = const BackupInfo(
+        fileId: 'remote-1',
+        createdAtMs: 1766300000000,
+        entryCount: 5,
+      );
+
+      final coordinator = createCoordinator();
+      addTearDown(coordinator.dispose);
+      await coordinator.init();
+      expect(coordinator.state.needsReconnect, isTrue);
+
+      // Different account must still trigger explicit conflict dialog.
+      fakeCloud.interactiveEmail = 'other@example.com';
+      final diffOutcome = await coordinator.connectAccount();
+      expect(diffOutcome, DriveConnectOutcome.conflictNeedsChoice);
+      expect(fakeCloud.uploadCalls, 0);
+      await coordinator.cancelPendingConnect();
+
+      // Same expired account (case-insensitive) reconnects in 1 tap and retries
+      // pending backup (rotating latest -> prev) without conflict dialog.
+      fakeCloud.interactiveEmail = 'safin@example.com';
+      final sameOutcome = await coordinator.connectAccount();
+      expect(sameOutcome, DriveConnectOutcome.connectedAndUploaded);
+      expect(coordinator.state.needsReconnect, isFalse);
+      expect(coordinator.state.isConnected, isTrue);
+      expect(fakeCloud.uploadCalls, 1);
+      expect(coordinator.state.lastRemoteBackup?.hasPrevBackup, isTrue);
+      expect(coordinator.state.pendingBackup, isFalse);
+    },
+  );
+
+  test(
+    'isAuthExpiredApiError_distinguishes_401_and_auth_403_from_quota_and_rate_limits',
+    () {
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(401, 'Unauthorized'),
+        ),
+        isTrue,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(
+            403,
+            'Insufficient permissions',
+            jsonResponse: <String, dynamic>{
+              'error': <String, dynamic>{
+                'errors': <Map<String, dynamic>>[
+                  <String, dynamic>{'reason': 'insufficientPermissions'},
+                ],
+              },
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(
+            403,
+            'Request had insufficient authentication scopes.',
+            jsonResponse: <String, dynamic>{
+              'error': <String, dynamic>{
+                'errors': <Map<String, dynamic>>[
+                  <String, dynamic>{'reason': 'forbidden'},
+                ],
+              },
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(
+            403,
+            'Insufficient scope',
+            jsonResponse: <String, dynamic>{
+              'error': <String, dynamic>{
+                'details': <Map<String, dynamic>>[
+                  <String, dynamic>{'reason': 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'},
+                ],
+              },
+            },
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(
+            403,
+            'User Rate Limit Exceeded',
+            jsonResponse: <String, dynamic>{
+              'error': <String, dynamic>{
+                'errors': <Map<String, dynamic>>[
+                  <String, dynamic>{'reason': 'userRateLimitExceeded'},
+                ],
+              },
+            },
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(
+            403,
+            "The user's Drive storage quota has been exceeded.",
+            jsonResponse: <String, dynamic>{
+              'error': <String, dynamic>{
+                'errors': <Map<String, dynamic>>[
+                  <String, dynamic>{'reason': 'storageQuotaExceeded'},
+                ],
+              },
+            },
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(
+            403,
+            'Rate Limit Exceeded',
+            jsonResponse: <String, dynamic>{
+              'error': <String, dynamic>{
+                'errors': <Map<String, dynamic>>[
+                  <String, dynamic>{'reason': 'rateLimitExceeded'},
+                ],
+              },
+            },
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        GoogleDriveBackupService.isAuthExpiredApiError(
+          drive.DetailedApiRequestError(500, 'Internal error'),
+        ),
+        isFalse,
+      );
     },
   );
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -237,6 +238,69 @@ class GoogleDriveBackupService implements CloudBackupClient {
     });
   }
 
+  static bool _isAuthExpiredReason(String reason, String upperMessage) {
+    if (reason == 'insufficientPermissions' ||
+        reason == 'authError' ||
+        reason == 'ACCESS_TOKEN_SCOPE_INSUFFICIENT') {
+      return true;
+    }
+    if (reason == 'forbidden' &&
+        (upperMessage.contains('SCOPE') ||
+            upperMessage.contains('INSUFFICIENT') ||
+            upperMessage.contains('AUTH'))) {
+      return true;
+    }
+    return upperMessage.contains('ACCESS_TOKEN_SCOPE_INSUFFICIENT');
+  }
+
+  @visibleForTesting
+  static bool isAuthExpiredApiError(drive.DetailedApiRequestError error) {
+    if (error.status == 401) {
+      return true;
+    }
+    if (error.status != 403) {
+      return false;
+    }
+    final topMessage = (error.message ?? '').toUpperCase();
+    if (topMessage.contains('ACCESS_TOKEN_SCOPE_INSUFFICIENT') ||
+        topMessage.contains('INSUFFICIENT AUTHENTICATION SCOPES')) {
+      return true;
+    }
+    for (final detail in error.errors) {
+      if (_isAuthExpiredReason(
+        (detail.reason ?? '').trim(),
+        (detail.message ?? '').toUpperCase(),
+      )) {
+        return true;
+      }
+    }
+    final rawError = error.jsonResponse?['error'];
+    if (rawError is Map<String, dynamic>) {
+      final rawErrors = rawError['errors'];
+      if (rawErrors is List) {
+        for (final item in rawErrors) {
+          if (item is Map &&
+              _isAuthExpiredReason(
+                item['reason']?.toString().trim() ?? '',
+                item['message']?.toString().toUpperCase() ?? '',
+              )) {
+            return true;
+          }
+        }
+      }
+      final details = rawError['details'];
+      if (details is List) {
+        for (final item in details) {
+          if (item is Map &&
+              item['reason']?.toString() == 'ACCESS_TOKEN_SCOPE_INSUFFICIENT') {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   Future<T> _withDriveApi<T>(
     Future<T> Function(drive.DriveApi api) action,
   ) async {
@@ -259,7 +323,7 @@ class GoogleDriveBackupService implements CloudBackupClient {
     try {
       return await action(drive.DriveApi(authClient));
     } on drive.DetailedApiRequestError catch (e) {
-      if (e.status == 401 || e.status == 403) {
+      if (isAuthExpiredApiError(e)) {
         try {
           await account.authorizationClient.clearAuthorizationToken(
             accessToken: accessToken,

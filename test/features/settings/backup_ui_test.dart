@@ -326,6 +326,43 @@ void main() {
       expect((await tester.runAsync(() => mediaRepo.getById('w-1')))?.title,
           'Spirited Away');
       expect(prefs.getBool('onboarding_complete'), isTrue);
+      expect(prefs.getString('drive_account_email'), 'safin@example.com');
+    },
+  );
+
+  testWidgets(
+    'welcome_drive_cancel_empty_local_restore_does_not_persist_or_complete_onboarding',
+    (tester) async {
+      fakeCloud.remoteLatest = const BackupInfo(
+        fileId: 'remote-welcome-cancel',
+        createdAtMs: 1766328000000,
+        entryCount: 3,
+      );
+
+      final overrides = buildOverrides();
+      await tester.pumpWidget(wrapApp(const WelcomeScreen(), overrides));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Connect Google Drive'));
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        if (find.text('Backup Found').evaluate().isNotEmpty) {
+          break;
+        }
+      }
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(fakeCloud.uploadCalls, 0);
+      expect(fakeCloud.downloadCalls, 0);
+      expect(prefs.getString('drive_account_email'), isNull);
+      expect(prefs.getBool('onboarding_complete'), isNot(true));
+      expect(find.byType(WelcomeScreen), findsOneWidget);
     },
   );
 
@@ -447,9 +484,10 @@ void main() {
       expect(find.text('Pending backup'), findsOneWidget);
       expect(find.text('Reconnect'), findsOneWidget);
 
-      // Re-authenticate cleanly and verify connected + last backup + prev badge.
+      // Re-authenticate same expired account with existing remoteLatest:
+      // 1-tap reconnect must NOT open DriveConflictDialog and must retry pending
+      // backup (rotating latest -> prev).
       fakeCloud.throwAuthExpiredOnSilent = false;
-      fakeCloud.remoteLatest = null;
       await tester.tap(find.text('Reconnect'));
       for (var i = 0; i < 40; i++) {
         await tester.runAsync(
@@ -457,17 +495,24 @@ void main() {
         );
         await tester.pump();
         if (container.read(backupCoordinatorProvider).isConnected &&
-            !container.read(backupCoordinatorProvider).isBusy) {
+            !container.read(backupCoordinatorProvider).isBusy &&
+            fakeCloud.uploadCalls >= 1) {
           break;
         }
       }
       await tester.pumpAndSettle();
 
+      expect(find.text('Backup Conflict Detected'), findsNothing);
+      expect(
+        find.text('Session expired — reconnect to continue backup'),
+        findsNothing,
+      );
       expect(find.text('Connected'), findsWidgets);
       expect(find.textContaining('Last backup:'), findsOneWidget);
       expect(fakeCloud.uploadCalls, 1);
+      expect(find.text('Previous safety backup available'), findsOneWidget);
 
-      // Seed hasPrevBackup by updating remote metadata & performing a manual backup.
+      // Perform a manual backup as well.
       await tester.tap(find.text('Backup Now'));
       for (var i = 0; i < 40; i++) {
         await tester.runAsync(

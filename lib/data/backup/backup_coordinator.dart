@@ -27,6 +27,7 @@ class DriveBackupState {
     this.autoBackupEnabled = true,
     this.wifiOnly = true,
     this.pendingBackup = false,
+    this.isAutoBackupDeferred = false,
     this.isBusy = false,
     this.lastRemoteBackup,
     this.lastError,
@@ -39,6 +40,7 @@ class DriveBackupState {
   final bool autoBackupEnabled;
   final bool wifiOnly;
   final bool pendingBackup;
+  final bool isAutoBackupDeferred;
   final bool isBusy;
   final BackupInfo? lastRemoteBackup;
   final String? lastError;
@@ -51,6 +53,7 @@ class DriveBackupState {
     bool? autoBackupEnabled,
     bool? wifiOnly,
     bool? pendingBackup,
+    bool? isAutoBackupDeferred,
     bool? isBusy,
     Object? lastRemoteBackup = _unset,
     Object? lastError = _unset,
@@ -63,6 +66,7 @@ class DriveBackupState {
       autoBackupEnabled: autoBackupEnabled ?? this.autoBackupEnabled,
       wifiOnly: wifiOnly ?? this.wifiOnly,
       pendingBackup: pendingBackup ?? this.pendingBackup,
+      isAutoBackupDeferred: isAutoBackupDeferred ?? this.isAutoBackupDeferred,
       isBusy: isBusy ?? this.isBusy,
       lastRemoteBackup: identical(lastRemoteBackup, _unset)
           ? this.lastRemoteBackup
@@ -102,6 +106,8 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
            autoBackupEnabled: prefs.getBool(prefAutoBackup) ?? true,
            wifiOnly: prefs.getBool(prefWifiOnly) ?? true,
            pendingBackup: prefs.getBool(prefPendingBackup) ?? false,
+           isAutoBackupDeferred:
+               prefs.getBool(prefAutoBackupDeferred) ?? false,
          ),
        );
 
@@ -109,6 +115,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
   static const String prefAutoBackup = 'drive_auto_backup';
   static const String prefWifiOnly = 'drive_wifi_only';
   static const String prefPendingBackup = 'drive_pending_backup';
+  static const String prefAutoBackupDeferred = 'drive_auto_backup_deferred';
   static const String prefLastUploadMs = 'drive_last_upload_ms';
 
   final CloudBackupClient cloudClient;
@@ -132,17 +139,16 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
   BackupInfo? _pendingRemoteBackup;
   Timer? _debounceTimer;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
-  bool _autoBackupDeferredAfterLocalImport = false;
   bool _initialized = false;
   bool _disposed = false;
 
-  /// Remote metadata held in memory while waiting for the user to resolve a
-  /// non-empty local vs. existing Drive conflict.
+  /// Remote metadata held in memory while waiting for the user to resolve an
+  /// empty-local restore offer or a non-empty local vs. existing Drive conflict.
   BackupInfo? get pendingRemoteBackup => _pendingRemoteBackup;
 
   /// True after a local `.zip` import until the user explicitly triggers a
   /// manual backup or uploads to Drive.
-  bool get isAutoBackupDeferred => _autoBackupDeferredAfterLocalImport;
+  bool get isAutoBackupDeferred => state.isAutoBackupDeferred;
 
   static DateTime? _readInitialLastUpload(SharedPreferences prefs) {
     final ms = prefs.getInt(prefLastUploadMs);
@@ -166,7 +172,17 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
 
     try {
       final email = await cloudClient.signInSilently();
-      if (_disposed || email == null) {
+      if (_disposed) {
+        return;
+      }
+      if (email == null) {
+        final connectivity = await _safeCheckConnectivity();
+        final isOnline = connectivity.any(
+          (result) => result != ConnectivityResult.none,
+        );
+        if (isOnline && !_disposed) {
+          state = state.copyWith(needsReconnect: true, lastError: null);
+        }
         return;
       }
       if (email != state.accountEmail) {
@@ -195,7 +211,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
 
       if (state.pendingBackup &&
           state.autoBackupEnabled &&
-          !_autoBackupDeferredAfterLocalImport) {
+          !state.isAutoBackupDeferred) {
         unawaited(_tryAutoBackupNow());
       }
     } on AuthExpiredException {
@@ -223,12 +239,15 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       }
 
       final remote = await cloudClient.getLatestBackupInfo();
-      final localCount = await mediaRepository.countEntries();
+      final previousEmail = state.accountEmail;
+      final isSameExpiredAccount =
+          state.needsReconnect &&
+          previousEmail != null &&
+          previousEmail.toLowerCase() == email.toLowerCase();
 
-      if (remote != null && localCount == 0) {
+      if (isSameExpiredAccount) {
         _pendingAccountEmail = null;
         _pendingRemoteBackup = null;
-        _autoBackupDeferredAfterLocalImport = false;
         await prefs.setString(prefAccountEmail, email);
         _ensureConnectivitySubscription();
         if (!_disposed) {
@@ -239,6 +258,24 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
             isBusy: false,
             lastError: null,
           );
+        }
+        if (state.pendingBackup &&
+            state.autoBackupEnabled &&
+            !state.isAutoBackupDeferred) {
+          await _tryAutoBackupNow();
+        }
+        return DriveConnectOutcome.connectedAndUploaded;
+      }
+
+      final localCount = await mediaRepository.countEntries();
+
+      if (remote != null && localCount == 0) {
+        // Anti-overwrite: hold the empty-local session in memory until the
+        // user explicitly accepts Restore or cancels.
+        _pendingAccountEmail = email;
+        _pendingRemoteBackup = remote;
+        if (!_disposed) {
+          state = state.copyWith(isBusy: false, lastError: null);
         }
         return DriveConnectOutcome.remoteAvailableForEmptyLocal;
       }
@@ -257,7 +294,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       // No remote backup exists yet.
       _pendingAccountEmail = null;
       _pendingRemoteBackup = null;
-      _autoBackupDeferredAfterLocalImport = false;
+      await _setAutoBackupDeferred(false);
       await prefs.setString(prefAccountEmail, email);
       _ensureConnectivitySubscription();
       if (!_disposed) {
@@ -302,7 +339,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     final remote = _pendingRemoteBackup;
     _pendingAccountEmail = null;
     _pendingRemoteBackup = null;
-    _autoBackupDeferredAfterLocalImport = false;
+    await _setAutoBackupDeferred(false);
 
     await prefs.setString(prefAccountEmail, email);
     _ensureConnectivitySubscription();
@@ -367,10 +404,10 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     _connectivitySub = null;
     _pendingAccountEmail = null;
     _pendingRemoteBackup = null;
-    _autoBackupDeferredAfterLocalImport = false;
     _lastUploadAt = null;
     await prefs.remove(prefAccountEmail);
     await prefs.remove(prefPendingBackup);
+    await prefs.remove(prefAutoBackupDeferred);
     await prefs.remove(prefLastUploadMs);
     try {
       await cloudClient.signOut();
@@ -382,6 +419,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         accountEmail: null,
         needsReconnect: false,
         pendingBackup: false,
+        isAutoBackupDeferred: false,
         isBusy: false,
         lastRemoteBackup: null,
         lastError: null,
@@ -394,7 +432,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       return false;
     }
     _debounceTimer?.cancel();
-    _autoBackupDeferredAfterLocalImport = false;
+    await _setAutoBackupDeferred(false);
     state = state.copyWith(isBusy: true, lastError: null);
     try {
       return await _uploadBackup();
@@ -472,7 +510,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       }
       await archiveService.commitStagedRestore(staged);
       _debounceTimer?.cancel();
-      _autoBackupDeferredAfterLocalImport = false;
+      await _setAutoBackupDeferred(false);
       await _setPendingBackup(false);
 
       final pendingEmail = _pendingAccountEmail;
@@ -537,12 +575,12 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       await _onDataRestored?.call();
 
       if (uploadToDriveAfter && state.isConnected) {
-        _autoBackupDeferredAfterLocalImport = false;
+        await _setAutoBackupDeferred(false);
         await _uploadBackup();
       } else {
         // Suppress automatic Drive overwrite after local import until the user
         // explicitly taps Backup Now or confirms upload.
-        _autoBackupDeferredAfterLocalImport = true;
+        await _setAutoBackupDeferred(true);
         await _setPendingBackup(false);
       }
     } finally {
@@ -556,7 +594,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     if (_disposed ||
         !state.isConnected ||
         !state.autoBackupEnabled ||
-        _autoBackupDeferredAfterLocalImport) {
+        state.isAutoBackupDeferred) {
       return;
     }
     unawaited(_setPendingBackup(true));
@@ -574,7 +612,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       _debounceTimer!.cancel();
       if (state.isConnected &&
           state.autoBackupEnabled &&
-          !_autoBackupDeferredAfterLocalImport) {
+          !state.isAutoBackupDeferred) {
         await _setPendingBackup(true);
       }
     } else if (state.pendingBackup) {
@@ -587,7 +625,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         !state.isConnected ||
         !state.autoBackupEnabled ||
         !state.pendingBackup ||
-        _autoBackupDeferredAfterLocalImport ||
+        state.isAutoBackupDeferred ||
         state.isBusy) {
       return;
     }
@@ -605,7 +643,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     if (enabled &&
         state.isConnected &&
         state.pendingBackup &&
-        !_autoBackupDeferredAfterLocalImport) {
+        !state.isAutoBackupDeferred) {
       unawaited(_tryAutoBackupNow());
     }
   }
@@ -619,7 +657,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         state.isConnected &&
         state.autoBackupEnabled &&
         state.pendingBackup &&
-        !_autoBackupDeferredAfterLocalImport) {
+        !state.isAutoBackupDeferred) {
       unawaited(_tryAutoBackupNow());
     }
   }
@@ -629,7 +667,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
         !state.isConnected ||
         !state.autoBackupEnabled ||
         !state.pendingBackup ||
-        _autoBackupDeferredAfterLocalImport ||
+        state.isAutoBackupDeferred ||
         state.isBusy) {
       return;
     }
@@ -761,7 +799,7 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
               !state.isConnected ||
               !state.autoBackupEnabled ||
               !state.pendingBackup ||
-              _autoBackupDeferredAfterLocalImport ||
+              state.isAutoBackupDeferred ||
               state.isBusy) {
             return;
           }
@@ -775,6 +813,13 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       );
     } catch (_) {
       // Plugin may be unavailable in tests/unsupported platforms.
+    }
+  }
+
+  Future<void> _setAutoBackupDeferred(bool value) async {
+    await prefs.setBool(prefAutoBackupDeferred, value);
+    if (!_disposed && state.isAutoBackupDeferred != value) {
+      state = state.copyWith(isAutoBackupDeferred: value);
     }
   }
 

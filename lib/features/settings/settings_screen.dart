@@ -84,9 +84,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       case DriveConnectOutcome.connectedAndUploaded:
         _showSnack(l10n.settingsDriveConnected);
       case DriveConnectOutcome.remoteAvailableForEmptyLocal:
-        final remote = ref.read(backupCoordinatorProvider).lastRemoteBackup;
+        final remote = coordinator.pendingRemoteBackup;
         if (remote == null) {
-          _showSnack(l10n.settingsDriveConnected);
+          await coordinator.cancelPendingConnect();
           return;
         }
         final shouldRestore = await showDialog<bool>(
@@ -111,10 +111,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         );
-        if (!mounted || shouldRestore != true) {
+        if (!mounted) {
           return;
         }
-        final ok = await coordinator.restoreFromDrive();
+        if (shouldRestore != true) {
+          await coordinator.cancelPendingConnect();
+          if (mounted) {
+            _showSnack(l10n.settingsDriveDisconnected);
+          }
+          return;
+        }
+        final ok = await coordinator.resolveConflictUseDrive();
         if (!mounted) {
           return;
         }
@@ -483,7 +490,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                       ),
                     ],
-                    if (coordinator.isAutoBackupDeferred) ...<Widget>[
+                    if (driveState.isAutoBackupDeferred) ...<Widget>[
                       const SizedBox(height: 8),
                       Text(
                         l10n.settingsDriveDeferredNote,

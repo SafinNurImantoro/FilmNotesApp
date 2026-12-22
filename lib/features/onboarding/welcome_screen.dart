@@ -195,11 +195,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           if (mounted) {
             setState(() => _isConnecting = false);
           }
-          final remote = ref.read(backupCoordinatorProvider).lastRemoteBackup;
+          final remote = coordinator.pendingRemoteBackup;
           if (remote == null) {
-            await ref
-                .read(onboardingCompleteProvider.notifier)
-                .completeOnboarding();
+            await coordinator.cancelPendingConnect();
             return;
           }
           final formattedDate = formatBackupDate(this.context, remote.createdAtMs);
@@ -242,22 +240,23 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           if (!mounted) {
             return;
           }
-          if (shouldRestore == true) {
-            setState(() => _isConnecting = true);
-            final ok = await coordinator.restoreFromDrive();
-            if (!mounted) {
-              return;
-            }
-            _showSnack(
-              ok ? l10n.backupRestoreSuccess : l10n.backupRestoreFailed,
-            );
-            if (!ok) {
-              return;
-            }
+          if (shouldRestore != true) {
+            await coordinator.cancelPendingConnect();
+            return;
           }
-          await ref
-              .read(onboardingCompleteProvider.notifier)
-              .completeOnboarding();
+          setState(() => _isConnecting = true);
+          final ok = await coordinator.resolveConflictUseDrive();
+          if (!mounted) {
+            return;
+          }
+          _showSnack(
+            ok ? l10n.backupRestoreSuccess : l10n.backupRestoreFailed,
+          );
+          if (ok) {
+            await ref
+                .read(onboardingCompleteProvider.notifier)
+                .completeOnboarding();
+          }
         case DriveConnectOutcome.conflictNeedsChoice:
           if (mounted) {
             setState(() => _isConnecting = false);
