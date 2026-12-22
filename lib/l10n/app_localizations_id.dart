@@ -219,6 +219,43 @@ class AppLocalizationsId extends AppLocalizations {
       'API key TMDB belum diatur. Kamu tetap bisa menambah tontonan secara manual.';
 
   @override
+  String get entryOfflineBanner =>
+      'Kamu sedang offline. Kamu tetap bisa menambah tontonan secara manual.';
+
+  @override
+  String get entrySearchEmpty => 'Tidak ada hasil ditemukan di TMDB.';
+
+  @override
+  String get entrySearchPrompt =>
+      'Ketik judul untuk mencari di TMDB, atau tambah manual.';
+
+  @override
+  String get entrySearchError =>
+      'Gagal mencari di TMDB. Coba lagi atau tambah manual.';
+
+  @override
+  String get entryDetailsError => 'Gagal memuat detail dari TMDB.';
+
+  @override
+  String get entryImageDownloadFailed =>
+      'Tontonan tersimpan, namun poster/backdrop gagal diunduh.';
+
+  @override
+  String get entryTagNameHint => 'Nama tag baru';
+
+  @override
+  String get entryInvalidYear => 'Masukkan tahun 4 digit yang valid';
+
+  @override
+  String get entryInvalidRuntime => 'Masukkan durasi positif (menit)';
+
+  @override
+  String get entryDuplicateExists => 'Judul TMDB ini sudah ada di koleksi.';
+
+  @override
+  String get entryClearDate => 'Hapus tanggal';
+
+  @override
   String get statsTotalWatched => 'Total Ditonton';
 
   @override

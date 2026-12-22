@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,8 @@ import '../../data/db/database_helper.dart';
 import '../../data/db/repositories/media_repository.dart';
 import '../../data/db/repositories/tag_repository.dart';
 import '../../data/storage/poster_storage_service.dart';
+import '../../data/tmdb/tmdb_service.dart';
+import '../config/app_config.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('sharedPreferencesProvider must be overridden.');
@@ -26,6 +29,23 @@ final mediaRepositoryProvider = Provider<MediaRepository>((ref) {
 
 final tagRepositoryProvider = Provider<TagRepository>((ref) {
   return TagRepository(ref.watch(databaseHelperProvider));
+});
+
+final tmdbServiceProvider = Provider<TmdbService>((ref) {
+  final service = TmdbService(apiKey: AppConfig.tmdbApiKey);
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final connectivityCheckerProvider = Provider<Future<bool> Function()>((ref) {
+  return () async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      return results.any((result) => result != ConnectivityResult.none);
+    } catch (_) {
+      return true;
+    }
+  };
 });
 
 class LocaleOverrideNotifier extends StateNotifier<Locale?> {

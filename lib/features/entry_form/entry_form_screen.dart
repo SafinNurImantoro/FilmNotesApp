@@ -1,0 +1,941 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/providers/app_providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../../data/db/models/media_entry.dart';
+import '../../data/storage/poster_storage_service.dart';
+import '../../data/tmdb/tmdb_models.dart';
+import '../../l10n/app_localizations.dart';
+import '../detail/widgets/rating_picker_sheet.dart';
+
+class EntryFormScreen extends ConsumerStatefulWidget {
+  const EntryFormScreen({
+    super.key,
+    this.existingEntry,
+    this.prefillTmdb,
+    this.pickPosterBytes,
+  });
+
+  final MediaEntry? existingEntry;
+  final TmdbDetails? prefillTmdb;
+  final Future<Uint8List?> Function()? pickPosterBytes;
+
+  @override
+  ConsumerState<EntryFormScreen> createState() => _EntryFormScreenState();
+}
+
+class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  late final TextEditingController _titleController;
+  late final TextEditingController _yearController;
+  late final TextEditingController _runtimeController;
+  late final TextEditingController _synopsisController;
+  late final TextEditingController _newTagController;
+
+  late MediaType _mediaType;
+  late WatchStatus _watchStatus;
+  double? _userRating;
+  DateTime? _watchedDate;
+
+  Uint8List? _pickedPosterBytes;
+  bool _posterRemoved = false;
+
+  /// Canonical lowercase tag key -> display name.
+  final Map<String, String> _availableTags = <String, String>{};
+  final Set<String> _selectedTagKeys = <String>{};
+
+  bool _isSaving = false;
+
+  bool get _isEdit => widget.existingEntry != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final existing = widget.existingEntry;
+    final prefill = widget.prefillTmdb;
+
+    if (existing != null) {
+      _titleController = TextEditingController(text: existing.title);
+      _yearController = TextEditingController(
+        text: existing.releaseYear?.toString() ?? '',
+      );
+      _runtimeController = TextEditingController(
+        text: existing.runtimeMinutes?.toString() ?? '',
+      );
+      _synopsisController = TextEditingController(text: existing.synopsis ?? '');
+      _mediaType = existing.mediaType;
+      _watchStatus = existing.watchStatus;
+      _userRating = existing.userRating;
+      _watchedDate = _parseIsoDate(existing.watchedDate);
+      for (final tag in existing.tags) {
+        _registerTag(tag.name, select: true);
+      }
+    } else if (prefill != null) {
+      _titleController = TextEditingController(text: prefill.title);
+      _yearController = TextEditingController(
+        text: prefill.releaseYear?.toString() ?? '',
+      );
+      _runtimeController = TextEditingController(
+        text: prefill.runtimeMinutes?.toString() ?? '',
+      );
+      _synopsisController = TextEditingController(text: prefill.synopsis ?? '');
+      _mediaType = prefill.mediaType;
+      _watchStatus = WatchStatus.watched;
+      _userRating = null;
+      _watchedDate = null;
+      for (final tagName in prefill.canonicalTags) {
+        _registerTag(tagName, select: true);
+      }
+    } else {
+      _titleController = TextEditingController();
+      _yearController = TextEditingController();
+      _runtimeController = TextEditingController();
+      _synopsisController = TextEditingController();
+      _mediaType = MediaType.movie;
+      _watchStatus = WatchStatus.watched;
+      _userRating = null;
+      _watchedDate = null;
+    }
+
+    _newTagController = TextEditingController();
+    _loadExistingTags();
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _yearController.dispose();
+    _runtimeController.dispose();
+    _synopsisController.dispose();
+    _newTagController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadExistingTags() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final tagRepo = container.read(tagRepositoryProvider);
+    try {
+      final tags = await tagRepo.getAllTags();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        for (final tag in tags) {
+          final key = tag.name.trim().toLowerCase();
+          if (key.isEmpty) continue;
+          // Prefer existing DB casing when merging.
+          _availableTags[key] = tag.name;
+        }
+      });
+    } catch (_) {
+      // Non-fatal: user can still type new tags or keep prefilled tags.
+    }
+  }
+
+  void _registerTag(String rawName, {bool select = false}) {
+    final trimmed = rawName.trim();
+    if (trimmed.isEmpty) return;
+    final key = trimmed.toLowerCase();
+    _availableTags.putIfAbsent(key, () => trimmed);
+    if (select) {
+      _selectedTagKeys.add(key);
+    }
+  }
+
+  void _addInlineTag() {
+    final raw = _newTagController.text.trim();
+    if (raw.isEmpty) {
+      return;
+    }
+    setState(() {
+      _registerTag(raw, select: true);
+      _newTagController.clear();
+    });
+  }
+
+  Future<void> _pickPoster() async {
+    try {
+      final Uint8List? bytes;
+      if (widget.pickPosterBytes != null) {
+        bytes = await widget.pickPosterBytes!();
+      } else {
+        final picker = ImagePicker();
+        final file = await picker.pickImage(source: ImageSource.gallery);
+        bytes = file == null ? null : await file.readAsBytes();
+      }
+      if (bytes == null || bytes.isEmpty || !mounted) {
+        return;
+      }
+      setState(() {
+        _pickedPosterBytes = bytes;
+        _posterRemoved = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+
+  void _removePoster() {
+    setState(() {
+      _pickedPosterBytes = null;
+      _posterRemoved = true;
+    });
+  }
+
+  Future<void> _pickRating() async {
+    final result = await RatingPickerSheet.show(
+      context,
+      initialRating: _userRating,
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _userRating = result.value;
+    });
+  }
+
+  Future<void> _pickWatchedDate() async {
+    final now = DateTime.now();
+    final initial = _watchedDate ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isAfter(now) ? now : initial,
+      firstDate: DateTime(1888, 1, 1),
+      lastDate: DateTime(now.year + 1, 12, 31),
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _watchedDate = picked;
+    });
+  }
+
+  Future<void> _save() async {
+    if (_isSaving) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final mediaRepo = container.read(mediaRepositoryProvider);
+    final tagRepo = container.read(tagRepositoryProvider);
+    final posterStorage = container.read(posterStorageServiceProvider);
+    final tmdbService = container.read(tmdbServiceProvider);
+
+    final existing = widget.existingEntry;
+    final prefill = widget.prefillTmdb;
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      if (!_isEdit && prefill != null) {
+        final duplicate = await mediaRepo.findByTmdb(
+          prefill.tmdbId,
+          _mediaType,
+        );
+        if (duplicate != null) {
+          messenger?.hideCurrentSnackBar();
+          messenger?.showSnackBar(
+            SnackBar(content: Text(l10n.entryDuplicateExists)),
+          );
+          if (mounted) {
+            setState(() {
+              _isSaving = false;
+            });
+          }
+          return;
+        }
+      }
+
+      final entryId = _isEdit ? existing!.id : const Uuid().v4();
+      final oldPosterPath = existing?.posterPath;
+      String? posterPath = _isEdit ? existing!.posterPath : null;
+      String? backdropPath = _isEdit ? existing!.backdropPath : null;
+      var imageDownloadFailed = false;
+
+      if (_pickedPosterBytes != null) {
+        try {
+          posterPath = await posterStorage.savePosterBytes(
+            entryId,
+            _pickedPosterBytes!,
+          );
+        } on PosterProcessingException {
+          imageDownloadFailed = true;
+        } catch (_) {
+          imageDownloadFailed = true;
+        }
+      } else if (_posterRemoved) {
+        posterPath = null;
+      } else if (!_isEdit && prefill?.posterUrl != null) {
+        final bytes = await tmdbService.downloadImage(prefill!.posterUrl!);
+        if (bytes == null) {
+          imageDownloadFailed = true;
+          posterPath = null;
+        } else {
+          try {
+            posterPath = await posterStorage.savePosterBytes(entryId, bytes);
+          } catch (_) {
+            imageDownloadFailed = true;
+            posterPath = null;
+          }
+        }
+      }
+
+      if (!_isEdit && prefill?.backdropUrl != null) {
+        final bytes = await tmdbService.downloadImage(prefill!.backdropUrl!);
+        if (bytes == null) {
+          imageDownloadFailed = true;
+          backdropPath = null;
+        } else {
+          try {
+            backdropPath = await posterStorage.saveBackdropBytes(
+              entryId,
+              bytes,
+            );
+          } catch (_) {
+            imageDownloadFailed = true;
+            backdropPath = null;
+          }
+        }
+      }
+
+      final tagIds = <int>[];
+      for (final key in _selectedTagKeys) {
+        final displayName = _availableTags[key];
+        if (displayName == null || displayName.trim().isEmpty) continue;
+        final tag = await tagRepo.getOrCreateTag(displayName);
+        tagIds.add(tag.id);
+      }
+
+      final trimmedTitle = _titleController.text.trim();
+      final releaseYear = _parseOptionalInt(_yearController.text);
+      final runtimeMinutes = _parseOptionalInt(_runtimeController.text);
+      final synopsisText = _synopsisController.text.trim();
+      final watchedDateIso = _watchedDate == null
+          ? null
+          : _formatIsoDate(_watchedDate!);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+      final entry = MediaEntry(
+        id: entryId,
+        tmdbId: _isEdit ? existing!.tmdbId : prefill?.tmdbId,
+        mediaType: _mediaType,
+        title: trimmedTitle,
+        originalTitle: _isEdit
+            ? existing!.originalTitle
+            : prefill?.originalTitle,
+        releaseYear: releaseYear,
+        runtimeMinutes: runtimeMinutes,
+        synopsis: synopsisText.isEmpty ? null : synopsisText,
+        posterPath: posterPath,
+        backdropPath: backdropPath,
+        tmdbRating: _isEdit ? existing!.tmdbRating : prefill?.tmdbRating,
+        userRating: _userRating,
+        watchStatus: _watchStatus,
+        isFavorite: _isEdit ? existing!.isFavorite : false,
+        watchedDate: watchedDateIso,
+        notesDeltaJson: _isEdit ? existing!.notesDeltaJson : null,
+        notesPlainText: _isEdit ? existing!.notesPlainText : null,
+        notesUpdatedAt: _isEdit ? existing!.notesUpdatedAt : null,
+        createdAt: _isEdit ? existing!.createdAt : nowMs,
+        updatedAt: nowMs,
+      );
+
+      final saved = await mediaRepo.upsertEntry(entry, tagIds: tagIds);
+
+      // Best-effort cleanup of replaced or removed poster file after DB commit.
+      if (oldPosterPath != null && oldPosterPath != posterPath) {
+        try {
+          await posterStorage.deleteFile(oldPosterPath);
+        } catch (_) {
+          // Never fail a completed metadata save due to file cleanup errors.
+        }
+      }
+
+      bumpDataVersion(container);
+
+      if (imageDownloadFailed) {
+        messenger?.hideCurrentSnackBar();
+        messenger?.showSnackBar(
+          SnackBar(content: Text(l10n.entryImageDownloadFailed)),
+        );
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop(saved);
+      }
+    } catch (error) {
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(SnackBar(content: Text('$error')));
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  static int? _parseOptionalInt(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    return int.tryParse(trimmed);
+  }
+
+  static DateTime? _parseIsoDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split('-');
+    if (parts.length != 3) return null;
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (year == null || month == null || day == null) return null;
+    return DateTime(year, month, day);
+  }
+
+  static String _formatIsoDate(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
+  bool _hasVisiblePoster(PosterStorageService posterStorage) {
+    if (_pickedPosterBytes != null) return true;
+    if (_posterRemoved) return false;
+    final existingFile = posterStorage.resolveFile(
+      widget.existingEntry?.posterPath,
+    );
+    if (existingFile != null && existingFile.existsSync()) return true;
+    if (!_isEdit && widget.prefillTmdb?.posterUrl != null) return true;
+    return false;
+  }
+
+  Widget _buildPosterPreview(PosterStorageService posterStorage) {
+    Widget child;
+    if (_pickedPosterBytes != null) {
+      child = Image.memory(
+        _pickedPosterBytes!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _PosterPlaceholder(),
+      );
+    } else if (_posterRemoved) {
+      child = const _PosterPlaceholder();
+    } else {
+      final existingFile = posterStorage.resolveFile(
+        widget.existingEntry?.posterPath,
+      );
+      if (existingFile != null && existingFile.existsSync()) {
+        child = Image.file(
+          existingFile,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const _PosterPlaceholder(),
+        );
+      } else if (!_isEdit && widget.prefillTmdb?.posterUrl != null) {
+        child = Image.network(
+          widget.prefillTmdb!.posterUrl!,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const _PosterPlaceholder(),
+        );
+      } else {
+        child = const _PosterPlaceholder();
+      }
+    }
+
+    return Container(
+      width: 96,
+      height: 144,
+      decoration: BoxDecoration(
+        color: AppColors.elevatedSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final posterStorage = ref.watch(posterStorageServiceProvider);
+    final hasPoster = _hasVisiblePoster(posterStorage);
+    final sortedTagEntries = _availableTags.entries.toList()
+      ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(
+          _isEdit ? l10n.entryEditTitle : l10n.entryNewTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton(
+              key: const Key('entry_save_button'),
+              onPressed: _isSaving ? null : _save,
+              child: _isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primary,
+                      ),
+                    )
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                      ),
+                      child: Text(
+                        l10n.actionSave,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _buildPosterPreview(posterStorage),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          OutlinedButton.icon(
+                            key: const Key('entry_pick_poster_button'),
+                            onPressed: _isSaving ? null : _pickPoster,
+                            icon: const Icon(
+                              Icons.photo_library_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l10n.entryPickPoster),
+                          ),
+                          if (hasPoster)
+                            TextButton.icon(
+                              key: const Key('entry_remove_poster_button'),
+                              onPressed: _isSaving ? null : _removePoster,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                              ),
+                              label: Text(l10n.entryRemovePoster),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  key: const Key('entry_title_field'),
+                  controller: _titleController,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: l10n.entryFieldTitle,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return l10n.entryFieldTitleRequired;
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                _SectionLabel(l10n.entryFieldType),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: Text(l10n.filterMovie),
+                      selected: _mediaType == MediaType.movie,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() {
+                              _mediaType = MediaType.movie;
+                            }),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.filterSeries),
+                      selected: _mediaType == MediaType.series,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() {
+                              _mediaType = MediaType.series;
+                            }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _SectionLabel(l10n.entryFieldStatus),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: Text(l10n.statusWatched),
+                      selected: _watchStatus == WatchStatus.watched,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() {
+                              _watchStatus = WatchStatus.watched;
+                            }),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.statusWatching),
+                      selected: _watchStatus == WatchStatus.watching,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() {
+                              _watchStatus = WatchStatus.watching;
+                            }),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.statusWantToWatch),
+                      selected: _watchStatus == WatchStatus.wantToWatch,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() {
+                              _watchStatus = WatchStatus.wantToWatch;
+                            }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _SectionLabel(l10n.entryFieldRating),
+                const SizedBox(height: 8),
+                _PickerTile(
+                  key: const Key('entry_rating_field'),
+                  icon: Icons.star_rounded,
+                  iconColor: _userRating != null
+                      ? AppColors.ratingStar
+                      : AppColors.textSecondary,
+                  label: _userRating != null
+                      ? '${_userRating!.toStringAsFixed(1)} / 10'
+                      : l10n.detailNotRated,
+                  labelColor: _userRating != null
+                      ? AppColors.ratingStar
+                      : AppColors.textSecondary,
+                  onTap: _isSaving ? null : _pickRating,
+                ),
+                const SizedBox(height: 18),
+                _SectionLabel(l10n.entryFieldWatchedDate),
+                const SizedBox(height: 8),
+                _PickerTile(
+                  key: const Key('entry_watched_date_field'),
+                  icon: Icons.calendar_today_outlined,
+                  iconColor: AppColors.textSecondary,
+                  label: _watchedDate != null
+                      ? _formatIsoDate(_watchedDate!)
+                      : '—',
+                  labelColor: _watchedDate != null
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary,
+                  onTap: _isSaving ? null : _pickWatchedDate,
+                  trailing: _watchedDate != null
+                      ? IconButton(
+                          key: const Key('entry_clear_date_button'),
+                          tooltip: l10n.entryClearDate,
+                          onPressed: _isSaving
+                              ? null
+                              : () => setState(() {
+                                  _watchedDate = null;
+                                }),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 18),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale = MediaQuery.textScalerOf(context).scale(1);
+                    final stackVertically =
+                        constraints.maxWidth < 400 || textScale > 1.3;
+
+                    final yearField = TextFormField(
+                      key: const Key('entry_year_field'),
+                      controller: _yearController,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: l10n.entryFieldReleaseYear,
+                      ),
+                      validator: (value) {
+                        final trimmed = value?.trim() ?? '';
+                        if (trimmed.isEmpty) return null;
+                        final parsed = int.tryParse(trimmed);
+                        if (parsed == null || parsed < 1888 || parsed > 2100) {
+                          return l10n.entryInvalidYear;
+                        }
+                        return null;
+                      },
+                    );
+
+                    final runtimeField = TextFormField(
+                      key: const Key('entry_runtime_field'),
+                      controller: _runtimeController,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: l10n.entryFieldRuntime,
+                      ),
+                      validator: (value) {
+                        final trimmed = value?.trim() ?? '';
+                        if (trimmed.isEmpty) return null;
+                        final parsed = int.tryParse(trimmed);
+                        if (parsed == null || parsed <= 0) {
+                          return l10n.entryInvalidRuntime;
+                        }
+                        return null;
+                      },
+                    );
+
+                    if (stackVertically) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          yearField,
+                          const SizedBox(height: 14),
+                          runtimeField,
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: yearField),
+                        const SizedBox(width: 12),
+                        Expanded(child: runtimeField),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 18),
+                _SectionLabel(l10n.entryFieldTags),
+                const SizedBox(height: 8),
+                if (sortedTagEntries.isNotEmpty) ...<Widget>[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      for (final entry in sortedTagEntries)
+                        FilterChip(
+                          label: Text(entry.value),
+                          selected: _selectedTagKeys.contains(entry.key),
+                          onSelected: _isSaving
+                              ? null
+                              : (selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      _selectedTagKeys.add(entry.key);
+                                    } else {
+                                      _selectedTagKeys.remove(entry.key);
+                                    }
+                                  });
+                                },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale = MediaQuery.textScalerOf(context).scale(1);
+                    final stackTagInput =
+                        constraints.maxWidth < 340 || textScale > 1.4;
+
+                    final tagInput = TextField(
+                      key: const Key('entry_new_tag_field'),
+                      controller: _newTagController,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _addInlineTag(),
+                      decoration: InputDecoration(
+                        hintText: l10n.entryTagNameHint,
+                      ),
+                    );
+
+                    final addTagButton = OutlinedButton.icon(
+                      key: const Key('entry_add_tag_button'),
+                      onPressed: _isSaving ? null : _addInlineTag,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l10n.entryAddTag),
+                    );
+
+                    if (stackTagInput) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          tagInput,
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: addTagButton,
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: <Widget>[
+                        Expanded(child: tagInput),
+                        const SizedBox(width: 8),
+                        addTagButton,
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 18),
+                TextFormField(
+                  key: const Key('entry_synopsis_field'),
+                  controller: _synopsisController,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    labelText: l10n.entryFieldSynopsis,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSecondary,
+      ),
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.labelColor,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final Color labelColor;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.elevatedSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 20, color: iconColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: labelColor,
+                  ),
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PosterPlaceholder extends StatelessWidget {
+  const _PosterPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: AppColors.elevatedSurface,
+      child: Center(
+        child: Icon(
+          Icons.movie_outlined,
+          size: 32,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}

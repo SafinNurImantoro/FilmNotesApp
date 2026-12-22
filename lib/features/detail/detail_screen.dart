@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_delete_entry.dart';
 import '../../data/db/models/media_entry.dart';
 import '../../l10n/app_localizations.dart';
+import '../entry_form/entry_form_screen.dart';
 import 'widgets/my_notes_card.dart';
 import 'widgets/rating_picker_sheet.dart';
 
@@ -163,7 +164,11 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       widget.onEditEntry!(entry);
       return;
     }
-    _showNotice(AppLocalizations.of(context)!.entryEditTitle);
+    Navigator.of(context).push<MediaEntry>(
+      MaterialPageRoute<MediaEntry>(
+        builder: (_) => EntryFormScreen(existingEntry: entry),
+      ),
+    );
   }
 
   Future<void> _confirmAndDelete(MediaEntry entry) async {

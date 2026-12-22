@@ -491,6 +491,72 @@ abstract class AppLocalizations {
   /// **'TMDB API key is not configured. You can still add entries manually.'**
   String get entryTmdbNotConfigured;
 
+  /// No description provided for @entryOfflineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline. You can still add entries manually.'**
+  String get entryOfflineBanner;
+
+  /// No description provided for @entrySearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No results found on TMDB.'**
+  String get entrySearchEmpty;
+
+  /// No description provided for @entrySearchPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a title to search TMDB, or add manually.'**
+  String get entrySearchPrompt;
+
+  /// No description provided for @entrySearchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to search TMDB. Please try again or add manually.'**
+  String get entrySearchError;
+
+  /// No description provided for @entryDetailsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load details from TMDB.'**
+  String get entryDetailsError;
+
+  /// No description provided for @entryImageDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry saved, but poster/backdrop could not be downloaded.'**
+  String get entryImageDownloadFailed;
+
+  /// No description provided for @entryTagNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New tag name'**
+  String get entryTagNameHint;
+
+  /// No description provided for @entryInvalidYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid 4-digit year'**
+  String get entryInvalidYear;
+
+  /// No description provided for @entryInvalidRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive number of minutes'**
+  String get entryInvalidRuntime;
+
+  /// No description provided for @entryDuplicateExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This TMDB title is already in your collection.'**
+  String get entryDuplicateExists;
+
+  /// No description provided for @entryClearDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date'**
+  String get entryClearDate;
+
   /// No description provided for @statsTotalWatched.
   ///
   /// In en, this message translates to:

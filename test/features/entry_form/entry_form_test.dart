@@ -1,0 +1,789 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:scenema/core/providers/app_providers.dart';
+import 'package:scenema/core/theme/app_theme.dart';
+import 'package:scenema/data/db/database_helper.dart';
+import 'package:scenema/data/db/models/media_entry.dart';
+import 'package:scenema/data/db/repositories/media_repository.dart';
+import 'package:scenema/data/db/repositories/tag_repository.dart';
+import 'package:scenema/data/storage/poster_storage_service.dart';
+import 'package:scenema/data/tmdb/tmdb_models.dart';
+import 'package:scenema/data/tmdb/tmdb_service.dart';
+import 'package:scenema/features/detail/detail_screen.dart';
+import 'package:scenema/features/entry_form/entry_form_screen.dart';
+import 'package:scenema/features/entry_form/tmdb_search_screen.dart';
+import 'package:scenema/features/home/home_screen.dart';
+import 'package:scenema/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+Uint8List _createValidPngBytes({int width = 40, int height = 60}) {
+  final image = img.Image(width: width, height: height);
+  img.fill(image, color: img.ColorRgb8(108, 92, 231));
+  return Uint8List.fromList(img.encodePng(image));
+}
+
+class _FakeTmdbService extends TmdbService {
+  _FakeTmdbService({
+    this.configured = true,
+    this.searchHandler,
+    this.downloadHandler,
+  }) : super(apiKey: configured ? 'fake-key' : '');
+
+  final bool configured;
+  final Future<List<TmdbSearchItem>> Function(String query, String localeCode)?
+      searchHandler;
+  final Future<Uint8List?> Function(String url)? downloadHandler;
+
+  final List<String> searchQueries = <String>[];
+  final List<String> downloadedUrls = <String>[];
+
+  @override
+  bool get isConfigured => configured;
+
+  @override
+  Future<List<TmdbSearchItem>> searchMulti(
+    String query, {
+    required String localeCode,
+  }) async {
+    searchQueries.add(query);
+    if (searchHandler != null) {
+      return searchHandler!(query, localeCode);
+    }
+    return const <TmdbSearchItem>[];
+  }
+
+  @override
+  Future<TmdbDetails> fetchDetails(
+    int tmdbId,
+    MediaType type, {
+    required String localeCode,
+  }) async {
+    return TmdbDetails(
+      tmdbId: tmdbId,
+      mediaType: type,
+      title: 'Fetched Title',
+      releaseYear: 2024,
+      runtimeMinutes: 120,
+      synopsis: 'Fetched synopsis',
+      tmdbRating: 8.1,
+      canonicalTags: const <String>['Sci-Fi'],
+    );
+  }
+
+  @override
+  Future<Uint8List?> downloadImage(String url) async {
+    downloadedUrls.add(url);
+    if (downloadHandler != null) {
+      return downloadHandler!(url);
+    }
+    return null;
+  }
+}
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+  });
+
+  late Directory tempDir;
+  late DatabaseHelper dbHelper;
+  late MediaRepository mediaRepo;
+  late TagRepository tagRepo;
+  late PosterStorageService posterStorage;
+  late SharedPreferences prefs;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('scenema_entry_form_test_');
+    dbHelper = DatabaseHelper(
+      dbPath: p.join(tempDir.path, 'scenema.db'),
+      databaseFactory: databaseFactoryFfi,
+    );
+    mediaRepo = MediaRepository(dbHelper);
+    tagRepo = TagRepository(dbHelper);
+    posterStorage = PosterStorageService(
+      postersDirPath: p.join(tempDir.path, 'posters'),
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    prefs = await SharedPreferences.getInstance();
+  });
+
+  tearDown(() async {
+    await dbHelper.close();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  Future<void> waitForAsync(WidgetTester tester, {int maxTicks = 25}) async {
+    for (var i = 0; i < maxTicks; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  List<Override> baseOverrides({
+    required TmdbService tmdbService,
+    Future<bool> Function()? connectivityChecker,
+  }) {
+    return <Override>[
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      databaseHelperProvider.overrideWithValue(dbHelper),
+      posterStorageServiceProvider.overrideWithValue(posterStorage),
+      tmdbServiceProvider.overrideWithValue(tmdbService),
+      connectivityCheckerProvider.overrideWithValue(
+        connectivityChecker ?? () async => true,
+      ),
+    ];
+  }
+
+  Future<ProviderContainer> pumpApp(
+    WidgetTester tester, {
+    required Widget home,
+    required TmdbService tmdbService,
+    Future<bool> Function()? connectivityChecker,
+    Locale locale = const Locale('id'),
+    Size viewportSize = const Size(400, 900),
+    TextScaler? textScaler,
+  }) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = viewportSize;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final container = ProviderContainer(
+      overrides: baseOverrides(
+        tmdbService: tmdbService,
+        connectivityChecker: connectivityChecker,
+      ),
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        key: ObjectKey(container),
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          locale: locale,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            ...AppLocalizations.localizationsDelegates,
+            FlutterQuillLocalizations.delegate,
+          ],
+          supportedLocales: const <Locale>[Locale('en'), Locale('id')],
+          builder: textScaler == null
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
+          home: home,
+        ),
+      ),
+    );
+    await waitForAsync(tester, maxTicks: 10);
+    return container;
+  }
+
+  testWidgets('manual_form_saves_with_title_only_and_rejects_empty_title', (
+    tester,
+  ) async {
+    final tmdb = _FakeTmdbService();
+    MediaEntry? returnedEntry;
+
+    final container = await pumpApp(
+      tester,
+      tmdbService: tmdb,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: ElevatedButton(
+            key: const Key('open_form'),
+            onPressed: () async {
+              returnedEntry = await Navigator.of(context).push<MediaEntry>(
+                MaterialPageRoute<MediaEntry>(
+                  builder: (_) => const EntryFormScreen(),
+                ),
+              );
+            },
+            child: const Text('Open Form'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open_form')));
+    await waitForAsync(tester, maxTicks: 8);
+
+    // Submitting blank title fails validation and does not persist.
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Judul wajib diisi'), findsOneWidget);
+    expect(await tester.runAsync(() => mediaRepo.countEntries()), 0);
+    expect(container.read(dataVersionProvider), 0);
+
+    // Whitespace-only title is also rejected.
+    await tester.enterText(find.byKey(const Key('entry_title_field')), '   ');
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Judul wajib diisi'), findsOneWidget);
+    expect(await tester.runAsync(() => mediaRepo.countEntries()), 0);
+
+    // Providing only Title succeeds and pops the saved entry.
+    await tester.enterText(
+      find.byKey(const Key('entry_title_field')),
+      'Past Lives',
+    );
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await waitForAsync(tester, maxTicks: 15);
+
+    expect(returnedEntry, isNotNull);
+    expect(returnedEntry!.title, 'Past Lives');
+    expect(returnedEntry!.mediaType, MediaType.movie);
+    expect(returnedEntry!.watchStatus, WatchStatus.watched);
+    expect(returnedEntry!.posterPath, isNull);
+    expect(container.read(dataVersionProvider), 1);
+
+    final fetched = await tester.runAsync(
+      () => mediaRepo.getById(returnedEntry!.id),
+    );
+    expect(fetched?.title, 'Past Lives');
+  });
+
+  testWidgets(
+    'prefill_from_tmdb_saves_entry_even_when_image_download_fails',
+    (tester) async {
+      final tmdb = _FakeTmdbService(
+        downloadHandler: (_) async => null,
+      );
+      MediaEntry? returnedEntry;
+
+      const prefill = TmdbDetails(
+        tmdbId: 438631,
+        mediaType: MediaType.movie,
+        title: 'Dune',
+        originalTitle: 'Dune',
+        releaseYear: 2021,
+        runtimeMinutes: 155,
+        synopsis: 'A noble family becomes embroiled in a war for control.',
+        tmdbRating: 7.8,
+        posterUrl: 'https://image.tmdb.org/t/p/w500/dune.jpg',
+        backdropUrl: 'https://image.tmdb.org/t/p/w780/dune_bg.jpg',
+        canonicalTags: <String>['Sci-Fi', 'CustomTmdbGenre'],
+      );
+
+      final container = await pumpApp(
+        tester,
+        tmdbService: tmdb,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_prefill'),
+              onPressed: () async {
+                returnedEntry = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => const EntryFormScreen(prefillTmdb: prefill),
+                  ),
+                );
+              },
+              child: const Text('Open Prefill'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_prefill')));
+      await waitForAsync(tester, maxTicks: 10);
+
+      expect(find.text('Dune'), findsWidgets);
+      expect(find.text('CustomTmdbGenre'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 20);
+
+      expect(tmdb.downloadedUrls, <String>[
+        'https://image.tmdb.org/t/p/w500/dune.jpg',
+        'https://image.tmdb.org/t/p/w780/dune_bg.jpg',
+      ]);
+
+      expect(returnedEntry, isNotNull);
+      expect(returnedEntry!.tmdbId, 438631);
+      expect(returnedEntry!.title, 'Dune');
+      expect(returnedEntry!.releaseYear, 2021);
+      expect(returnedEntry!.runtimeMinutes, 155);
+      expect(returnedEntry!.tmdbRating, 7.8);
+      expect(returnedEntry!.posterPath, isNull);
+      expect(returnedEntry!.backdropPath, isNull);
+      expect(
+        returnedEntry!.tags.map((t) => t.name).toSet(),
+        containsAll(<String>['Sci-Fi', 'CustomTmdbGenre']),
+      );
+      expect(container.read(dataVersionProvider), 1);
+
+      // Non-blocking snackbar informs user about failed image download.
+      expect(
+        find.text('Tontonan tersimpan, namun poster/backdrop gagal diunduh.'),
+        findsOneWidget,
+      );
+
+      final allTags = await tester.runAsync(() => tagRepo.getAllTags());
+      expect(
+        allTags!.map((t) => t.name),
+        contains('CustomTmdbGenre'),
+      );
+    },
+  );
+
+  testWidgets(
+    'tmdb_search_shows_duplicate_badge_for_existing_tmdb_id_and_offers_manual_button',
+    (tester) async {
+      final existing = await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          const MediaEntry(
+            id: 'dup-1',
+            tmdbId: 603,
+            mediaType: MediaType.movie,
+            title: 'The Matrix',
+            releaseYear: 1999,
+            createdAt: 1700000000000,
+            updatedAt: 1700000000000,
+          ),
+        ),
+      );
+      expect(existing, isNotNull);
+
+      final tmdb = _FakeTmdbService(
+        searchHandler: (query, localeCode) async {
+          return const <TmdbSearchItem>[
+            TmdbSearchItem(
+              tmdbId: 603,
+              mediaType: MediaType.movie,
+              title: 'The Matrix',
+              releaseYear: 1999,
+              posterUrl: 'https://image.tmdb.org/t/p/w500/matrix.jpg',
+              tmdbRating: 8.2,
+            ),
+            TmdbSearchItem(
+              tmdbId: 604,
+              mediaType: MediaType.movie,
+              title: 'The Matrix Reloaded',
+              releaseYear: 2003,
+              posterUrl: 'https://image.tmdb.org/t/p/w500/reloaded.jpg',
+              tmdbRating: 7.0,
+            ),
+          ];
+        },
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: tmdb,
+        home: const TmdbSearchScreen(),
+      );
+
+      // Always-visible manual add button is present immediately.
+      final manualButton = find.byKey(const Key('tmdb_add_manual_button'));
+      expect(manualButton, findsOneWidget);
+      expect(find.text('Tambah Manual'), findsWidgets);
+
+      // Debounce check: no search before 400ms.
+      await tester.enterText(
+        find.byKey(const Key('tmdb_search_field')),
+        'Matrix',
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tmdb.searchQueries, isEmpty);
+
+      // Triggers after 400ms total.
+      await tester.pump(const Duration(milliseconds: 200));
+      await waitForAsync(tester, maxTicks: 15);
+
+      expect(tmdb.searchQueries, <String>['Matrix']);
+      expect(find.text('The Matrix'), findsOneWidget);
+      expect(find.text('The Matrix Reloaded'), findsOneWidget);
+
+      // Duplicate badge appears only on the existing entry.
+      expect(
+        find.byKey(const Key('tmdb_duplicate_badge_movie_603')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('tmdb_duplicate_badge_movie_604')),
+        findsNothing,
+      );
+      expect(find.text('Sudah ada di koleksi'), findsOneWidget);
+
+      // Tapping duplicate jumps directly to DetailScreen.
+      await tester.tap(find.byKey(const Key('tmdb_result_movie_603')));
+      await waitForAsync(tester, maxTicks: 12);
+
+      expect(find.byType(DetailScreen), findsOneWidget);
+      expect(find.byKey(const Key('detail_hero_title')), findsOneWidget);
+
+      // Return and tap manual add -> opens EntryFormScreen.
+      await tester.tap(find.byKey(const Key('detail_back_button')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.tap(manualButton);
+      await waitForAsync(tester, maxTicks: 8);
+
+      expect(find.byType(EntryFormScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'tmdb_search_shows_offline_and_unconfigured_banners_with_manual_fallback',
+    (tester) async {
+      // Unconfigured API key banner.
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(configured: false),
+        home: const TmdbSearchScreen(),
+      );
+      expect(find.byKey(const Key('tmdb_unconfigured_banner')), findsOneWidget);
+      expect(
+        find.text(
+          'API key TMDB belum diatur. Kamu tetap bisa menambah tontonan secara manual.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('tmdb_add_manual_button')), findsOneWidget);
+
+      // Offline banner.
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(configured: true),
+        connectivityChecker: () async => false,
+        home: const TmdbSearchScreen(),
+      );
+      expect(find.byKey(const Key('tmdb_offline_banner')), findsOneWidget);
+      expect(
+        find.text(
+          'Kamu sedang offline. Kamu tetap bisa menambah tontonan secara manual.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('tmdb_add_manual_button')), findsOneWidget);
+    },
+  );
+
+  testWidgets('edit_mode_preserves_notes_favorite_and_updates_fields', (
+    tester,
+  ) async {
+    final existing = await tester.runAsync(
+      () => mediaRepo.upsertEntry(
+        const MediaEntry(
+          id: 'edit-1',
+          tmdbId: 999,
+          mediaType: MediaType.movie,
+          title: 'Old Title',
+          originalTitle: 'Original Title',
+          releaseYear: 2020,
+          runtimeMinutes: 100,
+          synopsis: 'Old synopsis',
+          tmdbRating: 7.5,
+          userRating: 8.0,
+          watchStatus: WatchStatus.watching,
+          isFavorite: true,
+          notesDeltaJson: '[{"insert":"Keep my note\\n"}]',
+          notesPlainText: 'Keep my note',
+          notesUpdatedAt: 1700000001000,
+          createdAt: 1700000000000,
+          updatedAt: 1700000001000,
+        ),
+      ),
+    );
+
+    MediaEntry? updated;
+    final container = await pumpApp(
+      tester,
+      tmdbService: _FakeTmdbService(),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: ElevatedButton(
+            key: const Key('open_edit'),
+            onPressed: () async {
+              updated = await Navigator.of(context).push<MediaEntry>(
+                MaterialPageRoute<MediaEntry>(
+                  builder: (_) => EntryFormScreen(existingEntry: existing),
+                ),
+              );
+            },
+            child: const Text('Edit'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open_edit')));
+    await waitForAsync(tester, maxTicks: 10);
+
+    await tester.enterText(
+      find.byKey(const Key('entry_title_field')),
+      'Updated Title',
+    );
+    await tester.enterText(find.byKey(const Key('entry_year_field')), '2022');
+    await tester.enterText(
+      find.byKey(const Key('entry_runtime_field')),
+      '135',
+    );
+    await tester.enterText(
+      find.byKey(const Key('entry_synopsis_field')),
+      'Updated synopsis',
+    );
+
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await waitForAsync(tester, maxTicks: 15);
+
+    expect(updated, isNotNull);
+    expect(updated!.id, 'edit-1');
+    expect(updated!.title, 'Updated Title');
+    expect(updated!.releaseYear, 2022);
+    expect(updated!.runtimeMinutes, 135);
+    expect(updated!.synopsis, 'Updated synopsis');
+    // Preserved fields
+    expect(updated!.tmdbId, 999);
+    expect(updated!.originalTitle, 'Original Title');
+    expect(updated!.tmdbRating, 7.5);
+    expect(updated!.isFavorite, isTrue);
+    expect(updated!.notesDeltaJson, '[{"insert":"Keep my note\\n"}]');
+    expect(updated!.notesPlainText, 'Keep my note');
+    expect(updated!.notesUpdatedAt, 1700000001000);
+    expect(updated!.createdAt, 1700000000000);
+    expect(container.read(dataVersionProvider), 1);
+  });
+
+  testWidgets('inline_tag_creation_adds_and_selects_tag_and_saves_on_submit', (
+    tester,
+  ) async {
+    MediaEntry? saved;
+    await pumpApp(
+      tester,
+      tmdbService: _FakeTmdbService(),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: ElevatedButton(
+            key: const Key('open_form'),
+            onPressed: () async {
+              saved = await Navigator.of(context).push<MediaEntry>(
+                MaterialPageRoute<MediaEntry>(
+                  builder: (_) => const EntryFormScreen(),
+                ),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open_form')));
+    await waitForAsync(tester, maxTicks: 10);
+
+    await tester.enterText(
+      find.byKey(const Key('entry_title_field')),
+      'Blade Runner',
+    );
+    final newTagField = find.byKey(const Key('entry_new_tag_field'));
+    final addTagButton = find.byKey(const Key('entry_add_tag_button'));
+    await tester.ensureVisible(newTagField);
+    await tester.pumpAndSettle();
+    await tester.enterText(newTagField, 'Cyberpunk');
+    await tester.ensureVisible(addTagButton);
+    await tester.pumpAndSettle();
+    await tester.tap(addTagButton);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilterChip, 'Cyberpunk'), findsOneWidget);
+    final chip = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, 'Cyberpunk'),
+    );
+    expect(chip.selected, isTrue);
+
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await waitForAsync(tester, maxTicks: 15);
+
+    expect(saved, isNotNull);
+    expect(saved!.tags.map((t) => t.name), contains('Cyberpunk'));
+
+    final dbTags = await tester.runAsync(() => tagRepo.getAllTags());
+    expect(dbTags!.map((t) => t.name), contains('Cyberpunk'));
+  });
+
+  testWidgets('gallery_poster_picker_saves_and_removes_poster', (
+    tester,
+  ) async {
+    final pngBytes = _createValidPngBytes();
+    MediaEntry? saved;
+
+    await pumpApp(
+      tester,
+      tmdbService: _FakeTmdbService(),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: ElevatedButton(
+            key: const Key('open_form'),
+            onPressed: () async {
+              saved = await Navigator.of(context).push<MediaEntry>(
+                MaterialPageRoute<MediaEntry>(
+                  builder: (_) => EntryFormScreen(
+                    pickPosterBytes: () async => pngBytes,
+                  ),
+                ),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open_form')));
+    await waitForAsync(tester, maxTicks: 10);
+
+    await tester.enterText(
+      find.byKey(const Key('entry_title_field')),
+      'Arrival',
+    );
+    await tester.tap(find.byKey(const Key('entry_pick_poster_button')));
+    await waitForAsync(tester, maxTicks: 8);
+
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await waitForAsync(tester, maxTicks: 20);
+
+    expect(saved, isNotNull);
+    expect(saved!.posterPath, isNotNull);
+    final posterFile = posterStorage.resolveFile(saved!.posterPath);
+    expect(posterFile, isNotNull);
+    expect(posterFile!.existsSync(), isTrue);
+
+    // Reopen in edit mode and remove poster.
+    await pumpApp(
+      tester,
+      tmdbService: _FakeTmdbService(),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: ElevatedButton(
+            key: const Key('open_edit'),
+            onPressed: () async {
+              saved = await Navigator.of(context).push<MediaEntry>(
+                MaterialPageRoute<MediaEntry>(
+                  builder: (_) => EntryFormScreen(existingEntry: saved),
+                ),
+              );
+            },
+            child: const Text('Edit'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open_edit')));
+    await waitForAsync(tester, maxTicks: 10);
+
+    await tester.tap(find.byKey(const Key('entry_remove_poster_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('entry_save_button')));
+    await waitForAsync(tester, maxTicks: 15);
+
+    expect(saved, isNotNull);
+    expect(saved!.posterPath, isNull);
+    expect(posterFile.existsSync(), isFalse);
+  });
+
+  testWidgets('home_add_opens_tmdb_search_and_detail_edit_opens_entry_form', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => mediaRepo.upsertEntry(
+        const MediaEntry(
+          id: 'nav-1',
+          mediaType: MediaType.movie,
+          title: 'Interstellar',
+          releaseYear: 2014,
+          createdAt: 1700000000000,
+          updatedAt: 1700000000000,
+        ),
+      ),
+    );
+
+    await pumpApp(
+      tester,
+      tmdbService: _FakeTmdbService(),
+      home: const HomeScreen(),
+    );
+
+    // Home '+' opens TmdbSearchScreen.
+    await tester.tap(find.byKey(const Key('home_add_button')));
+    await waitForAsync(tester, maxTicks: 8);
+    expect(find.byType(TmdbSearchScreen), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await waitForAsync(tester, maxTicks: 8);
+
+    // Tapping entry opens DetailScreen, then Edit opens EntryFormScreen.
+    await tester.tap(find.text('Interstellar'));
+    await waitForAsync(tester, maxTicks: 10);
+    expect(find.byType(DetailScreen), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('detail_more_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await waitForAsync(tester, maxTicks: 8);
+
+    expect(find.byType(EntryFormScreen), findsOneWidget);
+  });
+
+  testWidgets('no_overflow_at_360dp_and_2x_text_scale', (tester) async {
+    final tmdb = _FakeTmdbService(
+      searchHandler: (_, _) async => const <TmdbSearchItem>[
+        TmdbSearchItem(
+          tmdbId: 100,
+          mediaType: MediaType.movie,
+          title: 'A Very Long Movie Title That Might Wrap On Narrow Screens',
+          releaseYear: 2024,
+          tmdbRating: 8.6,
+        ),
+      ],
+    );
+
+    // TmdbSearchScreen
+    await pumpApp(
+      tester,
+      tmdbService: tmdb,
+      viewportSize: const Size(360, 800),
+      textScaler: const TextScaler.linear(2.0),
+      home: const TmdbSearchScreen(),
+    );
+    await tester.enterText(
+      find.byKey(const Key('tmdb_search_field')),
+      'Long',
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    await waitForAsync(tester, maxTicks: 10);
+    expect(tester.takeException(), isNull);
+
+    // EntryFormScreen
+    await pumpApp(
+      tester,
+      tmdbService: tmdb,
+      viewportSize: const Size(360, 800),
+      textScaler: const TextScaler.linear(2.0),
+      home: const EntryFormScreen(),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -219,6 +219,44 @@ class AppLocalizationsEn extends AppLocalizations {
       'TMDB API key is not configured. You can still add entries manually.';
 
   @override
+  String get entryOfflineBanner =>
+      'You are offline. You can still add entries manually.';
+
+  @override
+  String get entrySearchEmpty => 'No results found on TMDB.';
+
+  @override
+  String get entrySearchPrompt =>
+      'Type a title to search TMDB, or add manually.';
+
+  @override
+  String get entrySearchError =>
+      'Failed to search TMDB. Please try again or add manually.';
+
+  @override
+  String get entryDetailsError => 'Failed to load details from TMDB.';
+
+  @override
+  String get entryImageDownloadFailed =>
+      'Entry saved, but poster/backdrop could not be downloaded.';
+
+  @override
+  String get entryTagNameHint => 'New tag name';
+
+  @override
+  String get entryInvalidYear => 'Enter a valid 4-digit year';
+
+  @override
+  String get entryInvalidRuntime => 'Enter a positive number of minutes';
+
+  @override
+  String get entryDuplicateExists =>
+      'This TMDB title is already in your collection.';
+
+  @override
+  String get entryClearDate => 'Clear date';
+
+  @override
   String get statsTotalWatched => 'Total Watched';
 
   @override

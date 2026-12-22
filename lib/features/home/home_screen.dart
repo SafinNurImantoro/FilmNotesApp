@@ -11,6 +11,8 @@ import '../../data/db/models/media_entry.dart';
 import '../../data/db/models/tag.dart';
 import '../../l10n/app_localizations.dart';
 import '../detail/detail_screen.dart';
+import '../entry_form/entry_form_screen.dart';
+import '../entry_form/tmdb_search_screen.dart';
 import 'home_providers.dart';
 import 'widgets/poster_card.dart';
 
@@ -95,7 +97,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       widget.onAddEntry!();
       return;
     }
-    _showNotice(AppLocalizations.of(context)!.entryNewTitle);
+    Navigator.of(context).push<MediaEntry>(
+      MaterialPageRoute<MediaEntry>(
+        builder: (_) => const TmdbSearchScreen(),
+      ),
+    );
   }
 
   void _handleEditEntry(MediaEntry entry) {
@@ -103,7 +109,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       widget.onEditEntry!(entry);
       return;
     }
-    _showNotice(AppLocalizations.of(context)!.entryEditTitle);
+    Navigator.of(context).push<MediaEntry>(
+      MaterialPageRoute<MediaEntry>(
+        builder: (_) => EntryFormScreen(existingEntry: entry),
+      ),
+    );
   }
 
   void _handleEntryTap(MediaEntry entry) {
