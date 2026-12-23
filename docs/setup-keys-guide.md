@@ -35,7 +35,8 @@ Jika keystore ini hilang atau diganti pada build APK berikutnya:
 4. Buka file lokal `secrets.json` di root project (sudah masuk `.gitignore`; template tersedia di `secrets.example.json`):
    ```json
    {
-     "TMDB_API_KEY": "ISI_API_KEY_TMDB_V3_DI_SINI"
+     "TMDB_API_KEY": "ISI_API_KEY_TMDB_V3_DI_SINI",
+     "GOOGLE_WEB_CLIENT_ID": "ISI_WEB_OAUTH_CLIENT_ID_DI_SINI"
    }
    ```
 
@@ -62,15 +63,17 @@ Aplikasi ini menggunakan scope `https://www.googleapis.com/auth/drive.appdata` s
 
 > **Catatan mode *Testing*:** Refresh token Google OAuth pada mode *Testing* dapat kedaluwarsa setelah sekitar 7 hari. Jika *silent sign-in* gagal, Scenema tetap berjalan normal secara offline dan menampilkan tombol untuk menghubungkan ulang akun di tab **Settings**.
 
-### 3.3 Buat Android OAuth Client ID (Debug & Release)
+### 3.3 Buat OAuth Client ID (Android Debug, Android Release & Web Application)
 1. Masuk ke **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
-2. Pilih Application type: **Android**.
-3. Buat **2 client ID** dengan **Package name** yang sama (`com.safin.scenema`):
+2. Buat **2 client ID tipe Android** dengan **Package name** yang sama (`com.safin.scenema`):
    - **Scenema Debug:** masukkan **Debug SHA-1**  
      `CF:BA:1C:1E:22:33:58:5D:67:CA:1E:D8:3A:BA:F4:E0:71:47:CA:DE`
    - **Scenema Release:** masukkan **Release SHA-1**  
      `27:A7:8B:25:BB:84:3D:C7:11:D6:B0:E3:FC:DB:E5:17:23:B4:7C:5A`
-4. Simpan. Tidak perlu menaruh file `google-services.json` untuk autentikasi Drive berbasis `google_sign_in` di Android.
+3. Buat **1 client ID tipe Web application** (biarkan *Authorized redirect URIs* kosong).
+   - Salin Client ID-nya (`...apps.googleusercontent.com`) ke field `GOOGLE_WEB_CLIENT_ID` di file lokal `secrets.json`.
+   - Karena `google_sign_in` v7 di Android menggunakan **Credential Manager**, tanpa `google-services.json` nilai *Web Client ID* ini **wajib** diteruskan sebagai `serverClientId` (sudah di-wire otomatis oleh aplikasi dari `secrets.json`).
+4. Simpan. Tidak perlu menaruh file `google-services.json` selama `GOOGLE_WEB_CLIENT_ID` terisi di `secrets.json`.
 
 ---
 
@@ -90,6 +93,11 @@ Output APK berada di:
 ```text
 build/app/outputs/flutter-apk/app-release.apk
 ```
+
+> **Tip Windows (lintas drive `C:` ↔ `E:`):** Jika `flutter build apk` gagal karena error Kotlin incremental cache (`Could not close incremental caches`), jalankan Gradle langsung dengan `-Pkotlin.incremental=false` (contoh untuk release):
+> ```powershell
+> .\android\gradlew.bat -p android assembleRelease "-Pkotlin.incremental=false" "-Pdart-defines=$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('TMDB_API_KEY=ISI_KEY'))),$([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('GOOGLE_WEB_CLIENT_ID=ISI_CLIENT_ID')))"
+> ```
 
 ### Cek Ulang Sidik Jari SHA-1 (Jika Dibutuhkan)
 ```powershell

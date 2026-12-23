@@ -10,6 +10,12 @@ void main() {
       expect(AppConfig.tmdbApiKey, isEmpty);
       expect(AppConfig.hasTmdbKey, isFalse);
     });
+
+    test('googleWebClientId defaults to empty and hasGoogleWebClientId is false',
+        () {
+      expect(AppConfig.googleWebClientId, isEmpty);
+      expect(AppConfig.hasGoogleWebClientId, isFalse);
+    });
   });
 
   group('AppColors & AppTheme', () {

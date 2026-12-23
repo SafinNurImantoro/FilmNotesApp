@@ -12,7 +12,11 @@ import 'cloud_backup_client.dart';
 /// Google Drive `appDataFolder` implementation of [CloudBackupClient] using
 /// `google_sign_in` v7 and `googleapis` Drive v3.
 class GoogleDriveBackupService implements CloudBackupClient {
-  GoogleDriveBackupService();
+  GoogleDriveBackupService({String? serverClientId})
+    : _serverClientId =
+          (serverClientId != null && serverClientId.trim().isNotEmpty)
+          ? serverClientId.trim()
+          : null;
 
   static const String latestFileName = 'scenema_backup_latest.zip';
   static const String prevFileName = 'scenema_backup_prev.zip';
@@ -24,11 +28,14 @@ class GoogleDriveBackupService implements CloudBackupClient {
   // GoogleSignIn.instance.initialize() must be invoked at most once per process.
   static Future<void>? _initFuture;
 
+  final String? _serverClientId;
   GoogleSignInAccount? _currentAccount;
 
   Future<bool> _ensureInitialized() async {
     try {
-      _initFuture ??= GoogleSignIn.instance.initialize();
+      _initFuture ??= GoogleSignIn.instance.initialize(
+        serverClientId: _serverClientId,
+      );
       await _initFuture;
       return true;
     } on MissingPluginException {

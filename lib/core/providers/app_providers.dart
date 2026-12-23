@@ -67,7 +67,9 @@ final localBackupControllerProvider = Provider<LocalBackupController>((ref) {
 });
 
 final cloudBackupClientProvider = Provider<CloudBackupClient>((ref) {
-  return GoogleDriveBackupService();
+  return GoogleDriveBackupService(
+    serverClientId: AppConfig.googleWebClientId,
+  );
 });
 
 final backupCoordinatorProvider =
