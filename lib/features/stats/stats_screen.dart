@@ -19,7 +19,9 @@ final statsSummaryProvider = FutureProvider.family<StatsSummary, int>((
 });
 
 class StatsScreen extends ConsumerStatefulWidget {
-  const StatsScreen({super.key});
+  const StatsScreen({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   ConsumerState<StatsScreen> createState() => _StatsScreenState();
@@ -30,11 +32,23 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   static const Color _wantToWatchColor = Color(0xFF5A5473);
 
   int _selectedMonths = 6;
+  StatsSummary? _cachedSummary;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final statsAsync = ref.watch(statsSummaryProvider(12));
+    final AsyncValue<StatsSummary> statsAsync;
+    if (widget.isActive) {
+      statsAsync = ref.watch(statsSummaryProvider(12));
+      final loaded = statsAsync.value;
+      if (loaded != null) {
+        _cachedSummary = loaded;
+      }
+    } else {
+      statsAsync = _cachedSummary != null
+          ? AsyncData<StatsSummary>(_cachedSummary!)
+          : const AsyncLoading<StatsSummary>();
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -49,7 +63,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: statsAsync.when(
+        child: !widget.isActive && _cachedSummary == null
+            ? const SizedBox.shrink()
+            : statsAsync.when(
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),

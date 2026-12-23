@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/db/models/media_entry.dart';
@@ -35,7 +36,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
   _TmdbKey? _loadingDetailsKey;
 
   List<TmdbSearchItem> _results = const <TmdbSearchItem>[];
-  Map<_TmdbKey, MediaEntry> _existingByKey = const <_TmdbKey, MediaEntry>{};
+  Map<_TmdbKey, String> _existingByKey = const <_TmdbKey, String>{};
 
   @override
   void initState() {
@@ -77,7 +78,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
         _hasError = false;
         _hasSearched = false;
         _results = const <TmdbSearchItem>[];
-        _existingByKey = const <_TmdbKey, MediaEntry>{};
+        _existingByKey = const <_TmdbKey, String>{};
       });
       return;
     }
@@ -106,7 +107,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
       _hasError = false;
       _hasSearched = false;
       _results = const <TmdbSearchItem>[];
-      _existingByKey = const <_TmdbKey, MediaEntry>{};
+      _existingByKey = const <_TmdbKey, String>{};
     });
   }
 
@@ -135,16 +136,9 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
         return;
       }
 
-      final matches = <_TmdbKey, MediaEntry>{};
-      for (final item in items) {
-        final existing = await mediaRepo.findByTmdb(
-          item.tmdbId,
-          item.mediaType,
-        );
-        if (existing != null) {
-          matches[(item.tmdbId, item.mediaType)] = existing;
-        }
-      }
+      final matches = await mediaRepo.findExistingIdsByTmdbKeys(
+        items.map((item) => (item.tmdbId, item.mediaType)),
+      );
       if (!mounted || seq != _searchSeq) {
         return;
       }
@@ -162,7 +156,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
       }
       setState(() {
         _results = const <TmdbSearchItem>[];
-        _existingByKey = const <_TmdbKey, MediaEntry>{};
+        _existingByKey = const <_TmdbKey, String>{};
         _isSearching = false;
         _hasSearched = true;
         _hasError = true;
@@ -176,13 +170,9 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
     final mediaRepo = container.read(mediaRepositoryProvider);
     final seq = _searchSeq;
 
-    final matches = <_TmdbKey, MediaEntry>{};
-    for (final item in _results) {
-      final existing = await mediaRepo.findByTmdb(item.tmdbId, item.mediaType);
-      if (existing != null) {
-        matches[(item.tmdbId, item.mediaType)] = existing;
-      }
-    }
+    final matches = await mediaRepo.findExistingIdsByTmdbKeys(
+      _results.map((item) => (item.tmdbId, item.mediaType)),
+    );
     if (!mounted || seq != _searchSeq) return;
     setState(() {
       _existingByKey = matches;
@@ -202,11 +192,11 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
 
   Future<void> _onResultTap(TmdbSearchItem item) async {
     final key = (item.tmdbId, item.mediaType);
-    final existing = _existingByKey[key];
-    if (existing != null) {
+    final existingId = _existingByKey[key];
+    if (existingId != null) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => DetailScreen(entryId: existing.id),
+          builder: (_) => DetailScreen(entryId: existingId),
         ),
       );
       return;
@@ -488,6 +478,9 @@ class _TmdbResultTile extends StatelessWidget {
                     ? Image.network(
                         item.posterUrl!,
                         fit: BoxFit.cover,
+                        cacheWidth: AppImageCache.tmdbSearchThumbWidth,
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.low,
                         errorBuilder: (_, _, _) => const _MiniPosterFallback(),
                       )
                     : const _MiniPosterFallback(),

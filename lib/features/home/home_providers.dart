@@ -75,7 +75,7 @@ final entryFilterProvider =
 final filteredEntriesProvider = FutureProvider<List<MediaEntry>>((ref) {
   ref.watch(dataVersionProvider);
   final filter = ref.watch(entryFilterProvider);
-  return ref.watch(mediaRepositoryProvider).queryEntries(filter);
+  return ref.watch(mediaRepositoryProvider).queryHomeSummaries(filter);
 });
 
 final totalEntryCountProvider = FutureProvider<int>((ref) {

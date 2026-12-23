@@ -51,12 +51,25 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
         }
+    }
+
+    lint {
+        // Workaround: AGP 9.3.1 lint CommentDetector calls List.removeLast() (JDK 21)
+        // while this environment runs JDK 17.
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 

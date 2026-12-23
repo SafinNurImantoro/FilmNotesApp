@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/db/models/media_entry.dart';
@@ -169,7 +170,12 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         bytes = await widget.pickPosterBytes!();
       } else {
         final picker = ImagePicker();
-        final file = await picker.pickImage(source: ImageSource.gallery);
+        final file = await picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1600,
+          maxHeight: 2400,
+          imageQuality: 90,
+        );
         bytes = file == null ? null : await file.readAsBytes();
       }
       if (bytes == null || bytes.isEmpty || !mounted) {
@@ -318,51 +324,68 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       final MediaEntry saved;
       final String? finalPosterPath;
       try {
+        final imageTasks = <Future<void>>[];
+
         if (snapPickedPosterBytes != null) {
           reserve('${entryId}_poster.jpg');
-          try {
-            posterPath = await posterStorage.savePosterBytes(
-              entryId,
-              snapPickedPosterBytes,
-            );
-          } catch (_) {
-            galleryPosterFailed = true;
-          }
+          imageTasks.add(() async {
+            try {
+              posterPath = await posterStorage.savePosterBytes(
+                entryId,
+                snapPickedPosterBytes,
+              );
+            } catch (_) {
+              galleryPosterFailed = true;
+            }
+          }());
         } else if (snapPosterRemoved) {
           posterPath = null;
         } else if (!_isEdit && prefill?.posterUrl != null) {
-          final bytes = await tmdbService.downloadImage(prefill!.posterUrl!);
-          if (bytes == null) {
-            tmdbImageDownloadFailed = true;
-            posterPath = null;
-          } else {
-            reserve('${entryId}_poster.jpg');
-            try {
-              posterPath = await posterStorage.savePosterBytes(entryId, bytes);
-            } catch (_) {
+          final posterUrl = prefill!.posterUrl!;
+          imageTasks.add(() async {
+            final bytes = await tmdbService.downloadImage(posterUrl);
+            if (bytes == null) {
               tmdbImageDownloadFailed = true;
               posterPath = null;
+            } else {
+              reserve('${entryId}_poster.jpg');
+              try {
+                posterPath = await posterStorage.savePosterBytes(
+                  entryId,
+                  bytes,
+                );
+              } catch (_) {
+                tmdbImageDownloadFailed = true;
+                posterPath = null;
+              }
             }
-          }
+          }());
         }
 
         if (!_isEdit && prefill?.backdropUrl != null) {
-          final bytes = await tmdbService.downloadImage(prefill!.backdropUrl!);
-          if (bytes == null) {
-            tmdbImageDownloadFailed = true;
-            backdropPath = null;
-          } else {
-            reserve('${entryId}_backdrop.jpg');
-            try {
-              backdropPath = await posterStorage.saveBackdropBytes(
-                entryId,
-                bytes,
-              );
-            } catch (_) {
+          final backdropUrl = prefill!.backdropUrl!;
+          imageTasks.add(() async {
+            final bytes = await tmdbService.downloadImage(backdropUrl);
+            if (bytes == null) {
               tmdbImageDownloadFailed = true;
               backdropPath = null;
+            } else {
+              reserve('${entryId}_backdrop.jpg');
+              try {
+                backdropPath = await posterStorage.saveBackdropBytes(
+                  entryId,
+                  bytes,
+                );
+              } catch (_) {
+                tmdbImageDownloadFailed = true;
+                backdropPath = null;
+              }
             }
-          }
+          }());
+        }
+
+        if (imageTasks.isNotEmpty) {
+          await Future.wait(imageTasks);
         }
 
         final tagIds = <int>[];
@@ -480,11 +503,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   ) async {
     final file = posterStorage.resolveFile(relativePath);
     if (file == null) return;
-    try {
-      await FileImage(file).evict();
-    } catch (_) {
-      // Cache eviction is best-effort and must not fail a completed save.
-    }
+    await AppImageCache.evictFileAndBuckets(file);
   }
 
   static int? _parseOptionalInt(String raw) {
@@ -514,10 +533,10 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   bool _hasVisiblePoster(PosterStorageService posterStorage) {
     if (_pickedPosterBytes != null) return true;
     if (_posterRemoved) return false;
-    final existingFile = posterStorage.resolveFile(
+    final existingFile = posterStorage.resolveExistingFileSync(
       widget.existingEntry?.posterPath,
     );
-    if (existingFile != null && existingFile.existsSync()) return true;
+    if (existingFile != null) return true;
     if (!_isEdit && widget.prefillTmdb?.posterUrl != null) return true;
     return false;
   }
@@ -528,15 +547,18 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       child = Image.memory(
         _pickedPosterBytes!,
         fit: BoxFit.cover,
+        cacheWidth: AppImageCache.formPickedPreviewWidth,
         errorBuilder: (_, _, _) => const _PosterPlaceholder(),
       );
     } else if (_posterRemoved) {
       child = const _PosterPlaceholder();
     } else {
-      final existingFile = posterStorage.resolveFile(
+      final existingFile = posterStorage.resolveExistingFileSync(
         widget.existingEntry?.posterPath,
       );
-      if (existingFile != null && existingFile.existsSync()) {
+      if (existingFile != null) {
+        // Keep unresized FileImage here so edit cache-eviction checks match
+        // FileImage(posterFile) directly.
         child = Image.file(
           existingFile,
           fit: BoxFit.cover,
@@ -546,6 +568,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         child = Image.network(
           widget.prefillTmdb!.posterUrl!,
           fit: BoxFit.cover,
+          cacheWidth: AppImageCache.formPickedPreviewWidth,
           errorBuilder: (_, _, _) => const _PosterPlaceholder(),
         );
       } else {

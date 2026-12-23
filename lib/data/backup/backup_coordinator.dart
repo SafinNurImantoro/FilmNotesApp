@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive_io.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
@@ -913,11 +911,12 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
     );
     try {
       final appVersion = await _getAppVersion();
-      final zipFile = await archiveService.buildBackupZip(
+      final built = await archiveService.buildBackupZipWithManifest(
         outputPath: tempZipPath,
         appVersion: appVersion,
       );
-      final entryCount = await _readEntryCountFromZip(zipFile.path);
+      final zipFile = built.file;
+      final entryCount = built.manifest.entryCount;
       final createdAtMs = _now().millisecondsSinceEpoch;
 
       await cloudClient.uploadBackupWithRotation(
@@ -1047,36 +1046,6 @@ class BackupCoordinator extends StateNotifier<DriveBackupState> {
       return await _checkConnectivity();
     } catch (_) {
       return const <ConnectivityResult>[ConnectivityResult.none];
-    }
-  }
-
-  static Future<int> _readEntryCountFromZip(String zipPath) async {
-    final input = InputFileStream(zipPath);
-    try {
-      final archive = ZipDecoder().decodeStream(
-        input,
-        verify: false,
-        throwOnError: true,
-      );
-      final manifestEntry = archive.findFile('manifest.json');
-      if (manifestEntry == null) {
-        throw const FormatException(
-          'Built backup archive is missing manifest.json.',
-        );
-      }
-      final bytes = manifestEntry.readBytes();
-      if (bytes == null) {
-        throw const FormatException(
-          'Could not read manifest.json from built backup archive.',
-        );
-      }
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('manifest.json must be a JSON object.');
-      }
-      return BackupManifest.fromJson(decoded).entryCount;
-    } finally {
-      await input.close();
     }
   }
 

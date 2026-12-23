@@ -567,3 +567,18 @@ e:\Ngulik\FilmNotesApp\
 - [ ] On Android phone: test offline install → manual add → note formatting → close/reopen → Stats → Export `.zip` → Import `.zip`.
 - [ ] Connect Google Drive → verify `Backup Sekarang` → clear app data (simulate HP reset) → reopen → connect Google Drive → 1-tap Restore → verify entries, ratings, notes, and posters return intact.
 - [ ] Verify conflict dialog by skipping Drive on fresh install, adding 1 local entry, then connecting Drive that already has backup.
+
+---
+
+## Milestone 7 — Testing, Profiling & Optimasi Performa
+
+**Goal:** Mengoptimalkan kecepatan UI/scroll, menghilangkan freeze saat proses gambar/ZIP, mempercepat cold start & efisiensi query SQLite, menurunkan konsumsi RAM bitmap, dan memangkas ukuran APK release (`arm64-v8a` + R8) dengan **zero breaking change** terhadap tampilan, fitur, schema DB v1, maupun format backup `.zip` / Drive.
+
+- [x] **Step 1:** Buat `lib/core/config/app_image_cache.dart` dengan konstanta lebar decode kanonis (`posterCardWidth`, `detailBackdropBlurWidth`, `tmdbSearchThumbWidth`, `formPickedPreviewWidth`), batas `imageCache` (64 MB / 120 entri), dan helper eviction bucket.
+- [x] **Step 2:** Offload decode/resize/encode JPEG (`PosterStorageService`) dan build/extract `.zip` (`BackupArchiveService`) ke `Isolate.run(...)`, gunakan `ZipFileEncoder.store` untuk JPEG di dalam `.zip`, tambahkan in-memory file existence cache (`warmFileCache`, `resolveExistingFileSync`, `invalidateFileCache`), hilangkan re-decode ZIP di `BackupCoordinator`, serta paralelkan unduhan poster+backdrop & batasi resolusi `ImagePicker` di `EntryFormScreen`.
+- [x] **Step 3:** Terapkan batas `imageCache` global + `warmFileCache()` di `main.dart` (dan invalidasi pasca restore di `app_providers.dart`), ganti `existsSync()` di `build()` menjadi `resolveExistingFileSync()`, tambahkan `cacheWidth`, `gaplessPlayback`, `filterQuality: FilterQuality.low`, `RepaintBoundary`, `ValueKey`, `addAutomaticKeepAlives: false`, dan `scrollCacheExtent: ScrollCacheExtent.pixels(300)`.
+- [x] **Step 4:** Aktifkan `PRAGMA journal_mode = WAL` + `PRAGMA synchronous = NORMAL` di `DatabaseHelper`, tambahkan `queryHomeSummaries` (tanpa blob/tags) & batch `findExistingIdsByTmdbKeys` di `MediaRepository`, wire ke `home_providers.dart`/`HomeScreen`/`TmdbSearchScreen`, serta terapkan lazy tab mounting di `MainShell` dan `isActive` gate di `StatsScreen`.
+- [x] **Step 5:** Aktifkan R8 `isMinifyEnabled = true`, `isShrinkResources = true`, dan `android/app/proguard-rules.pro` aman untuk Flutter, Google Sign-In, Play Services, dan seluruh plugin Android.
+- [x] **Step 6:** Tambahkan stress/benchmark test lokal terisolasi (`test/performance/performance_benchmark_test.dart`) dengan 250 entri & 40 poster JPEG (tanpa menyentuh data HP).
+- [x] **Step 7:** Jalankan `flutter test`, `flutter analyze`, build `flutter build apk --release --split-per-abi --dart-define-from-file=secrets.json`, dan live profiling (`am start -W`, `dumpsys meminfo`, `dumpsys gfxinfo`, `logcat`) di **TECNO LG8n** (`09400372AK000511`).
+

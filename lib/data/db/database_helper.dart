@@ -67,6 +67,10 @@ class DatabaseHelper {
         version: schemaVersion,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON;');
+          if (dbPath != inMemoryDatabasePath) {
+            await db.rawQuery('PRAGMA journal_mode = WAL;');
+            await db.execute('PRAGMA synchronous = NORMAL;');
+          }
         },
         onCreate: (db, version) async {
           await _createSchema(db);

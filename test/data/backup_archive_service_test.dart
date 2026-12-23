@@ -740,7 +740,12 @@ void main() {
         backupZipPath,
       );
       await backupService.commitStagedRestore(stagedCleanWal);
-      expect(await File(walPath).exists(), isFalse);
+      if (await File(walPath).exists()) {
+        expect(
+          await File(walPath).readAsBytes(),
+          isNot(equals(utf8.encode('wal-sentinel'))),
+        );
+      }
       expect((await mediaRepo.getById('restored-1'))?.title, 'Blade Runner 2049');
       expect(await Directory(stagedCleanWal.stagingDir).exists(), isFalse);
       expect(await _listRollbackDirs(cacheDir), isEmpty);

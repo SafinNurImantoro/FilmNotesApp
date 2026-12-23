@@ -27,6 +27,7 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
+  final List<bool> _initializedTabs = <bool>[true, false, false];
 
   @override
   void initState() {
@@ -69,8 +70,12 @@ class _MainShellState extends ConsumerState<MainShell>
         index: _currentIndex,
         children: <Widget>[
           widget.homeTab ?? const HomeScreen(),
-          widget.statsTab ?? const StatsScreen(),
-          widget.settingsTab ?? const SettingsScreen(),
+          _initializedTabs[1]
+              ? (widget.statsTab ?? StatsScreen(isActive: _currentIndex == 1))
+              : const SizedBox.shrink(),
+          _initializedTabs[2]
+              ? (widget.settingsTab ?? const SettingsScreen())
+              : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -88,6 +93,7 @@ class _MainShellState extends ConsumerState<MainShell>
             }
             setState(() {
               _currentIndex = index;
+              _initializedTabs[index] = true;
             });
           },
           destinations: <NavigationDestination>[

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/config/app_image_cache.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'data/db/database_helper.dart';
@@ -16,6 +19,11 @@ import 'l10n/app_localizations.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  PaintingBinding.instance.imageCache.maximumSizeBytes =
+      AppImageCache.maxCacheBytes;
+  PaintingBinding.instance.imageCache.maximumSize =
+      AppImageCache.maxCacheEntries;
+
   final prefs = await SharedPreferences.getInstance();
   final appDocDir = await getApplicationDocumentsDirectory();
   final dbHelper = DatabaseHelper(
@@ -24,6 +32,7 @@ Future<void> main() async {
   final posterStorage = PosterStorageService(
     postersDirPath: p.join(appDocDir.path, 'posters'),
   );
+  unawaited(posterStorage.warmFileCache());
 
   runApp(
     ProviderScope(

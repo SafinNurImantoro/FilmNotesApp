@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -79,6 +80,7 @@ final backupCoordinatorProvider =
       final archiveService = ref.watch(backupArchiveServiceProvider);
       final mediaRepo = ref.watch(mediaRepositoryProvider);
       final tagRepo = ref.watch(tagRepositoryProvider);
+      final posterStorage = ref.watch(posterStorageServiceProvider);
       final getTempDir = ref.watch(tempDirectoryProvider);
 
       Stream<List<ConnectivityResult>>? connectivityStream;
@@ -97,6 +99,8 @@ final backupCoordinatorProvider =
         getTempDir: getTempDir,
         getAppVersion: () => ref.read(appVersionProvider.future),
         onDataRestored: () async {
+          posterStorage.invalidateFileCache();
+          unawaited(posterStorage.warmFileCache());
           try {
             PaintingBinding.instance.imageCache.clear();
             PaintingBinding.instance.imageCache.clearLiveImages();

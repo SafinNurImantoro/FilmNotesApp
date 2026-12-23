@@ -1,8 +1,41 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+
+Uint8List _decodeResizeEncodeJpeg(
+  ({Uint8List bytes, int maxWidth, int quality}) args,
+) {
+  final img.Image? decoded;
+  try {
+    decoded = img.decodeImage(args.bytes);
+  } catch (e) {
+    throw PosterProcessingException('Failed to decode image bytes: $e');
+  }
+  if (decoded == null) {
+    throw const PosterProcessingException(
+      'Unsupported or corrupted image bytes.',
+    );
+  }
+
+  final img.Image processed = decoded.width > args.maxWidth
+      ? img.copyResize(
+          decoded,
+          width: args.maxWidth,
+          interpolation: img.Interpolation.linear,
+        )
+      : decoded;
+
+  try {
+    return Uint8List.fromList(
+      img.encodeJpg(processed, quality: args.quality),
+    );
+  } catch (e) {
+    throw PosterProcessingException('Failed to encode JPEG image: $e');
+  }
+}
 
 /// Exception thrown when image bytes cannot be decoded, resized, or encoded.
 class PosterProcessingException implements Exception {
@@ -28,6 +61,54 @@ class PosterStorageService {
   final Map<String, Future<void>> _pendingWrites = <String, Future<void>>{};
   final Set<String> _inFlightTempPaths = <String>{};
   final Map<String, int> _inFlightFinalFilenames = <String, int>{};
+  final Map<String, bool> _fileExistsCache = <String, bool>{};
+
+  /// Pre-populates the in-memory file-existence cache by scanning
+  /// [postersDirPath] asynchronously once.
+  Future<void> warmFileCache() async {
+    final dir = Directory(postersDirPath);
+    if (!await dir.exists()) {
+      _fileExistsCache.clear();
+      return;
+    }
+    final nextCache = <String, bool>{};
+    await for (final entity in dir.list(recursive: false, followLinks: false)) {
+      if (entity is File) {
+        final basename = p.basename(entity.path);
+        if (!basename.endsWith('.tmp')) {
+          nextCache[basename] = true;
+        }
+      }
+    }
+    _fileExistsCache
+      ..clear()
+      ..addAll(nextCache);
+  }
+
+  /// Clears the in-memory file-existence cache (e.g. after database/poster
+  /// restore swaps the directory contents).
+  void invalidateFileCache() {
+    _fileExistsCache.clear();
+  }
+
+  /// Resolves [relativeFilename] using the in-memory existence cache to avoid
+  /// repeated synchronous disk `stat()` calls during list/grid scrolling.
+  File? resolveExistingFileSync(String? relativeFilename) {
+    final file = resolveFile(relativeFilename);
+    if (file == null || relativeFilename == null) {
+      return null;
+    }
+    final cached = _fileExistsCache[relativeFilename];
+    if (cached == true) {
+      return file;
+    }
+    if (cached == false) {
+      return null;
+    }
+    final exists = file.existsSync();
+    _fileExistsCache[relativeFilename] = exists;
+    return exists ? file : null;
+  }
 
   /// Marks [filename] as reserved by an in-flight save so [pruneOrphans] will
   /// not delete it before the owning database row commits. Ref-counted.
@@ -95,6 +176,9 @@ class PosterStorageService {
     final file = resolveFile(relativeFilename);
     if (file != null && await file.exists()) {
       await file.delete();
+      _fileExistsCache[relativeFilename!] = false;
+    } else if (file != null && relativeFilename != null) {
+      _fileExistsCache[relativeFilename] = false;
     }
   }
 
@@ -114,6 +198,7 @@ class PosterStorageService {
           !_inFlightFinalFilenames.containsKey(basename) &&
           !activeFilenames.contains(basename)) {
         await entity.delete();
+        _fileExistsCache.remove(basename);
         deletedCount++;
       }
     }
@@ -131,34 +216,13 @@ class PosterStorageService {
       throw const PosterProcessingException('Image bytes must not be empty.');
     }
 
-    final img.Image? decoded;
-    try {
-      decoded = img.decodeImage(bytes);
-    } catch (e) {
-      throw PosterProcessingException('Failed to decode image bytes: $e');
-    }
-    if (decoded == null) {
-      throw const PosterProcessingException(
-        'Unsupported or corrupted image bytes.',
-      );
-    }
-
-    final img.Image processed = decoded.width > maxWidth
-        ? img.copyResize(
-            decoded,
-            width: maxWidth,
-            interpolation: img.Interpolation.linear,
-          )
-        : decoded;
-
-    final Uint8List encoded;
-    try {
-      encoded = Uint8List.fromList(
-        img.encodeJpg(processed, quality: _jpegQuality),
-      );
-    } catch (e) {
-      throw PosterProcessingException('Failed to encode JPEG image: $e');
-    }
+    final encoded = await Isolate.run(
+      () => _decodeResizeEncodeJpeg((
+        bytes: bytes,
+        maxWidth: maxWidth,
+        quality: _jpegQuality,
+      )),
+    );
 
     final filename = '${entryId}_$suffix.jpg';
     final targetPath = p.join(postersDirPath, filename);
@@ -174,6 +238,7 @@ class PosterStorageService {
         await Directory(postersDirPath).create(recursive: true);
         await tempFile.writeAsBytes(encoded, flush: true);
         await tempFile.rename(targetPath);
+        _fileExistsCache[filename] = true;
       } catch (_) {
         try {
           if (await tempFile.exists()) {

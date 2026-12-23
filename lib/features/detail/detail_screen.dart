@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_delete_entry.dart';
@@ -264,13 +265,11 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       );
     }
 
-    final posterFile = posterStorage.resolveFile(entry.posterPath);
-    final hasPoster = posterFile != null && posterFile.existsSync();
-    final rawBackdropFile = posterStorage.resolveFile(entry.backdropPath);
-    final hasBackdrop = rawBackdropFile != null && rawBackdropFile.existsSync();
-    final heroBackgroundFile = hasBackdrop
-        ? rawBackdropFile
-        : (hasPoster ? posterFile : null);
+    final posterFile = posterStorage.resolveExistingFileSync(entry.posterPath);
+    final rawBackdropFile = posterStorage.resolveExistingFileSync(
+      entry.backdropPath,
+    );
+    final heroBackgroundFile = rawBackdropFile ?? posterFile;
     final errorColor = Theme.of(context).colorScheme.error;
 
     // Capture container before callbacks so flush-on-dispose never uses a
@@ -285,16 +284,18 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _HeroHeader(
-              entry: entry,
-              backgroundFile: heroBackgroundFile,
-              posterFile: hasPoster ? posterFile : null,
-              errorColor: errorColor,
-              l10n: l10n,
-              onBack: () => Navigator.of(context).maybePop(),
-              onToggleFavorite: () => _toggleFavorite(entry),
-              onEdit: () => _handleEdit(entry),
-              onDelete: () => _confirmAndDelete(entry),
+            RepaintBoundary(
+              child: _HeroHeader(
+                entry: entry,
+                backgroundFile: heroBackgroundFile,
+                posterFile: posterFile,
+                errorColor: errorColor,
+                l10n: l10n,
+                onBack: () => Navigator.of(context).maybePop(),
+                onToggleFavorite: () => _toggleFavorite(entry),
+                onEdit: () => _handleEdit(entry),
+                onDelete: () => _confirmAndDelete(entry),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -521,6 +522,9 @@ class _HeroHeader extends StatelessWidget {
                         fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
+                        cacheWidth: AppImageCache.detailBackdropBlurWidth,
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.low,
                         errorBuilder: (context, error, stackTrace) =>
                             const _HeroGradientFallback(),
                       ),
@@ -672,6 +676,9 @@ class _HeroHeader extends StatelessWidget {
                             ? Image.file(
                                 posterFile!,
                                 fit: BoxFit.cover,
+                                cacheWidth: AppImageCache.posterCardWidth,
+                                gaplessPlayback: true,
+                                filterQuality: FilterQuality.low,
                                 errorBuilder: (context, error, stackTrace) =>
                                     const _PosterPlaceholder(),
                               )

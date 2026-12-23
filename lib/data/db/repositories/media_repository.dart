@@ -127,6 +127,91 @@ class MediaRepository {
 
   Future<List<MediaEntry>> queryEntries(EntryFilter filter) async {
     final db = await _databaseHelper.database;
+    final queryParts = _buildFilterQuery(filter);
+
+    final rows = await db.rawQuery(
+      'SELECT me.* FROM media_entries me ${queryParts.whereSql} '
+      'ORDER BY ${queryParts.orderBySql}',
+      queryParts.whereArgs,
+    );
+    if (rows.isEmpty) {
+      return const <MediaEntry>[];
+    }
+
+    final ids = rows.map((row) => row['id']! as String).toList();
+    final tagsByEntry = await _fetchTagsByEntryIds(db, ids);
+    return rows.map((row) {
+      final id = row['id']! as String;
+      return MediaEntry.fromMap(row, tags: tagsByEntry[id] ?? const <Tag>[]);
+    }).toList();
+  }
+
+  /// Lightweight projection for the Home poster grid that applies identical
+  /// filter/search/sort SQL (including `notes_plain_text` matching) without
+  /// transferring large text blobs or joining `entry_tags`.
+  Future<List<MediaEntry>> queryHomeSummaries(EntryFilter filter) async {
+    final db = await _databaseHelper.database;
+    final queryParts = _buildFilterQuery(filter);
+
+    final rows = await db.rawQuery(
+      'SELECT me.id, me.tmdb_id, me.media_type, me.title, me.release_year, '
+      'me.poster_path, me.backdrop_path, me.user_rating, me.watch_status, '
+      'me.is_favorite, me.created_at, me.updated_at '
+      'FROM media_entries me ${queryParts.whereSql} '
+      'ORDER BY ${queryParts.orderBySql}',
+      queryParts.whereArgs,
+    );
+    if (rows.isEmpty) {
+      return const <MediaEntry>[];
+    }
+    return rows.map(MediaEntry.fromMap).toList();
+  }
+
+  /// Batch-resolves existing local entry IDs for TMDB search results to avoid
+  /// N+1 `findByTmdb` queries.
+  Future<Map<(int, MediaType), String>> findExistingIdsByTmdbKeys(
+    Iterable<(int, MediaType)> keys,
+  ) async {
+    final keySet = keys.toSet();
+    if (keySet.isEmpty) {
+      return const <(int, MediaType), String>{};
+    }
+
+    final db = await _databaseHelper.database;
+    final uniqueIds = keySet.map((k) => k.$1).toSet().toList();
+    final matches = <(int, MediaType), String>{};
+
+    for (
+      var offset = 0;
+      offset < uniqueIds.length;
+      offset += _tagBatchChunkSize
+    ) {
+      final end = offset + _tagBatchChunkSize > uniqueIds.length
+          ? uniqueIds.length
+          : offset + _tagBatchChunkSize;
+      final chunk = uniqueIds.sublist(offset, end);
+      final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+      final rows = await db.rawQuery(
+        'SELECT id, tmdb_id, media_type FROM media_entries '
+        'WHERE tmdb_id IN ($placeholders)',
+        chunk,
+      );
+      for (final row in rows) {
+        final tmdbId = row['tmdb_id'] as int?;
+        if (tmdbId == null) continue;
+        final mediaType = MediaType.fromDbValue(row['media_type']! as String);
+        final key = (tmdbId, mediaType);
+        if (keySet.contains(key)) {
+          matches[key] = row['id']! as String;
+        }
+      }
+    }
+
+    return matches;
+  }
+
+  ({String whereSql, List<Object?> whereArgs, String orderBySql})
+  _buildFilterQuery(EntryFilter filter) {
     final whereClauses = <String>[];
     final whereArgs = <Object?>[];
 
@@ -174,20 +259,11 @@ class MediaRepository {
         : 'WHERE ${whereClauses.join(' AND ')}';
     final orderBySql = _orderByClause(filter.sortOrder);
 
-    final rows = await db.rawQuery(
-      'SELECT me.* FROM media_entries me $whereSql ORDER BY $orderBySql',
-      whereArgs,
+    return (
+      whereSql: whereSql,
+      whereArgs: whereArgs,
+      orderBySql: orderBySql,
     );
-    if (rows.isEmpty) {
-      return const <MediaEntry>[];
-    }
-
-    final ids = rows.map((row) => row['id']! as String).toList();
-    final tagsByEntry = await _fetchTagsByEntryIds(db, ids);
-    return rows.map((row) {
-      final id = row['id']! as String;
-      return MediaEntry.fromMap(row, tags: tagsByEntry[id] ?? const <Tag>[]);
-    }).toList();
   }
 
   Future<void> deleteEntry(String id) async {

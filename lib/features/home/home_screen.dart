@@ -104,14 +104,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  void _handleEditEntry(MediaEntry entry) {
+  Future<void> _handleEditEntry(MediaEntry entry) async {
     if (widget.onEditEntry != null) {
       widget.onEditEntry!(entry);
       return;
     }
-    Navigator.of(context).push<MediaEntry>(
+    final container = ProviderScope.containerOf(context, listen: false);
+    final mediaRepo = container.read(mediaRepositoryProvider);
+    final fullEntry = await mediaRepo.getById(entry.id) ?? entry;
+    if (!mounted) {
+      return;
+    }
+    await Navigator.of(context).push<MediaEntry>(
       MaterialPageRoute<MediaEntry>(
-        builder: (_) => EntryFormScreen(existingEntry: entry),
+        builder: (_) => EntryFormScreen(existingEntry: fullEntry),
       ),
     );
   }
@@ -573,6 +579,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             horizontalPadding,
             24,
           ),
+          addAutomaticKeepAlives: false,
+          scrollCacheExtent: const ScrollCacheExtent.pixels(300),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: spacing,
@@ -589,6 +597,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             }
             final entry = entries[index];
             return PosterCard(
+              key: ValueKey<String>(entry.id),
               entry: entry,
               onTap: () => _handleEntryTap(entry),
               onEdit: () => _handleEditEntry(entry),

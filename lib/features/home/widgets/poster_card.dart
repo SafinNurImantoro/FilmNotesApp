@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/app_image_cache.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/db/models/media_entry.dart';
@@ -30,33 +31,33 @@ class PosterCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final posterStorage = ref.watch(posterStorageServiceProvider);
-    final posterFile = posterStorage.resolveFile(entry.posterPath);
-    final hasPosterFile = posterFile != null && posterFile.existsSync();
+    final posterFile = posterStorage.resolveExistingFileSync(entry.posterPath);
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              AspectRatio(
-                aspectRatio: 2 / 3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    if (hasPosterFile)
-                      _PosterImage(file: posterFile)
-                    else
-                      const _PosterPlaceholder(),
+    return RepaintBoundary(
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AspectRatio(
+                  aspectRatio: 2 / 3,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      if (posterFile != null)
+                        _PosterImage(file: posterFile)
+                      else
+                        const _PosterPlaceholder(),
                     if (entry.isFavorite)
                       Positioned(
                         top: 6,
@@ -180,6 +181,7 @@ class PosterCard extends ConsumerWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -194,6 +196,9 @@ class _PosterImage extends StatelessWidget {
     return Image.file(
       file,
       fit: BoxFit.cover,
+      cacheWidth: AppImageCache.posterCardWidth,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.low,
       errorBuilder: (context, error, stackTrace) => const _PosterPlaceholder(),
     );
   }

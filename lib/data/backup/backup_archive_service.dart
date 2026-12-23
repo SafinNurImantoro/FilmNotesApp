@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -10,6 +11,265 @@ import '../db/database_helper.dart';
 import '../db/repositories/media_repository.dart';
 import '../storage/poster_storage_service.dart';
 import 'backup_models.dart';
+
+/// Result returned when building a backup `.zip` alongside its parsed manifest.
+class BuiltBackupArchive {
+  const BuiltBackupArchive({
+    required this.file,
+    required this.manifest,
+  });
+
+  final File file;
+  final BackupManifest manifest;
+}
+
+typedef _ZipPosterInput = ({String sourcePath, String archiveName});
+
+const String _archiveManifestFilename = 'manifest.json';
+const String _archiveDbFilename = 'scenema.db';
+const String _archivePostersPrefix = 'posters/';
+final RegExp _archiveDrivePrefixPattern = RegExp(r'^[a-zA-Z]:');
+
+Future<void> _encodeBackupZipInIsolate(
+  ({
+    String tempZipPath,
+    String manifestPath,
+    String snapshotDbPath,
+    List<_ZipPosterInput> posters,
+  }) args,
+) async {
+  final encoder = ZipFileEncoder();
+  encoder.create(args.tempZipPath);
+  var encoderClosed = false;
+  try {
+    await encoder.addFile(
+      File(args.manifestPath),
+      _archiveManifestFilename,
+      ZipFileEncoder.gzip,
+    );
+    await encoder.addFile(
+      File(args.snapshotDbPath),
+      _archiveDbFilename,
+      ZipFileEncoder.gzip,
+    );
+    for (final poster in args.posters) {
+      // JPEGs are already compressed; store without DEFLATE re-compression.
+      await encoder.addFile(
+        File(poster.sourcePath),
+        poster.archiveName,
+        ZipFileEncoder.store,
+      );
+    }
+    await encoder.close();
+    encoderClosed = true;
+  } finally {
+    if (!encoderClosed) {
+      try {
+        await encoder.close();
+      } catch (_) {}
+    }
+  }
+}
+
+Future<BackupManifest> _extractAndValidateZipInIsolate(
+  ({
+    String zipPath,
+    String stagedDbPath,
+    String stagedPostersPath,
+    int supportedSchemaVersion,
+  }) args,
+) async {
+  final input = InputFileStream(args.zipPath);
+  try {
+    final archive = ZipDecoder().decodeStream(
+      input,
+      verify: true,
+      throwOnError: true,
+    );
+
+    ArchiveFile? manifestEntry;
+    ArchiveFile? dbEntry;
+    final posterEntries = <String, ArchiveFile>{};
+
+    for (final entry in archive.files) {
+      final normalized = _validateAndNormalizeArchivePathTopLevel(entry);
+      if (entry.isDirectory) {
+        continue;
+      }
+      if (normalized == _archiveManifestFilename) {
+        if (manifestEntry != null) {
+          throw const RestoreException(
+            RestoreFailureReason.invalidArchive,
+            'Archive contains duplicate manifest.json entries.',
+          );
+        }
+        manifestEntry = entry;
+      } else if (normalized == _archiveDbFilename) {
+        if (dbEntry != null) {
+          throw const RestoreException(
+            RestoreFailureReason.invalidArchive,
+            'Archive contains duplicate scenema.db entries.',
+          );
+        }
+        dbEntry = entry;
+      } else {
+        final basename = normalized.substring(_archivePostersPrefix.length);
+        if (posterEntries.containsKey(basename)) {
+          throw RestoreException(
+            RestoreFailureReason.invalidArchive,
+            'Archive contains duplicate poster entry: $basename',
+          );
+        }
+        posterEntries[basename] = entry;
+      }
+    }
+
+    if (manifestEntry == null) {
+      throw const RestoreException(
+        RestoreFailureReason.invalidArchive,
+        'Archive is missing manifest.json.',
+      );
+    }
+    if (dbEntry == null) {
+      throw const RestoreException(
+        RestoreFailureReason.invalidArchive,
+        'Archive is missing scenema.db.',
+      );
+    }
+
+    final manifest = _parseManifestTopLevel(manifestEntry);
+    if (manifest.schemaVersion > args.supportedSchemaVersion) {
+      throw RestoreException(
+        RestoreFailureReason.futureSchema,
+        'Backup schema version ${manifest.schemaVersion} is newer than '
+        'supported version ${args.supportedSchemaVersion}.',
+      );
+    }
+
+    await _extractEntryToFileTopLevel(dbEntry, args.stagedDbPath);
+    if (posterEntries.isNotEmpty) {
+      await Directory(args.stagedPostersPath).create(recursive: true);
+      for (final item in posterEntries.entries) {
+        final destPath = p.join(args.stagedPostersPath, item.key);
+        await _extractEntryToFileTopLevel(item.value, destPath);
+      }
+    }
+
+    return manifest;
+  } finally {
+    await input.close();
+  }
+}
+
+BackupManifest _parseManifestTopLevel(ArchiveFile entry) {
+  final bytes = entry.readBytes();
+  if (bytes == null) {
+    throw const RestoreException(
+      RestoreFailureReason.invalidArchive,
+      'Could not read manifest.json from archive.',
+    );
+  }
+  try {
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const RestoreException(
+        RestoreFailureReason.invalidArchive,
+        'manifest.json must be a JSON object.',
+      );
+    }
+    return BackupManifest.fromJson(decoded);
+  } on RestoreException {
+    rethrow;
+  } on FormatException catch (e) {
+    throw RestoreException(
+      RestoreFailureReason.invalidArchive,
+      'Invalid manifest.json format: $e',
+    );
+  }
+}
+
+String _validateAndNormalizeArchivePathTopLevel(ArchiveFile entry) {
+  if (entry.symbolicLink != null ||
+      entry.isSymbolicLink ||
+      entry.isHardLink) {
+    throw RestoreException(
+      RestoreFailureReason.invalidArchive,
+      'Archive links are not permitted: ${entry.name}',
+    );
+  }
+
+  final rawName = entry.name;
+  if (rawName.isEmpty || rawName.contains('\u0000')) {
+    throw RestoreException(
+      RestoreFailureReason.invalidArchive,
+      'Invalid archive entry name: $rawName',
+    );
+  }
+
+  final normalized = rawName.replaceAll(r'\', '/');
+  if (normalized.startsWith('/') ||
+      _archiveDrivePrefixPattern.hasMatch(normalized)) {
+    throw RestoreException(
+      RestoreFailureReason.invalidArchive,
+      'Absolute paths are not permitted in archive: $rawName',
+    );
+  }
+
+  if (entry.isDirectory) {
+    if (normalized == _archivePostersPrefix) {
+      return normalized;
+    }
+    throw RestoreException(
+      RestoreFailureReason.invalidArchive,
+      'Unexpected directory entry in archive: $rawName',
+    );
+  }
+
+  final segments = normalized.split('/');
+  for (final segment in segments) {
+    if (segment.isEmpty || segment == '.' || segment == '..') {
+      throw RestoreException(
+        RestoreFailureReason.invalidArchive,
+        'Unsafe path segment in archive: $rawName',
+      );
+    }
+  }
+
+  if (normalized == _archiveManifestFilename ||
+      normalized == _archiveDbFilename) {
+    return normalized;
+  }
+
+  if (normalized.startsWith(_archivePostersPrefix)) {
+    final remainder = normalized.substring(_archivePostersPrefix.length);
+    if (remainder.isNotEmpty &&
+        !remainder.contains('/') &&
+        !remainder.contains(':') &&
+        remainder != '.' &&
+        remainder != '..' &&
+        p.basename(remainder) == remainder) {
+      return normalized;
+    }
+  }
+
+  throw RestoreException(
+    RestoreFailureReason.invalidArchive,
+    'Unexpected file path in archive: $rawName',
+  );
+}
+
+Future<void> _extractEntryToFileTopLevel(
+  ArchiveFile entry,
+  String destPath,
+) async {
+  await File(destPath).parent.create(recursive: true);
+  final output = OutputFileStream(destPath);
+  try {
+    entry.writeContent(output);
+  } finally {
+    await output.close();
+  }
+}
 
 typedef MovePathFn =
     Future<void> Function(String sourcePath, String destinationPath);
@@ -29,9 +289,9 @@ class BackupArchiveService {
            validationDatabaseFactory ?? databaseHelper.databaseFactory,
        _movePath = movePath ?? defaultMovePath;
 
-  static const String _manifestFilename = 'manifest.json';
-  static const String _dbFilename = 'scenema.db';
-  static const String _postersPrefix = 'posters/';
+  static const String _manifestFilename = _archiveManifestFilename;
+  static const String _dbFilename = _archiveDbFilename;
+  static const String _postersPrefix = _archivePostersPrefix;
   static const List<String> _sqliteSidecars = <String>['-wal', '-shm', '-journal'];
   static const Set<String> _requiredTables = <String>{
     'media_entries',
@@ -41,7 +301,6 @@ class BackupArchiveService {
   static final List<int> _sqliteMagicHeader = utf8.encode(
     'SQLite format 3\u0000',
   );
-  static final RegExp _drivePrefixPattern = RegExp(r'^[a-zA-Z]:');
   static int _nonceCounter = 0;
 
   final DatabaseHelper databaseHelper;
@@ -74,6 +333,17 @@ class BackupArchiveService {
     required String outputPath,
     required String appVersion,
   }) async {
+    final built = await buildBackupZipWithManifest(
+      outputPath: outputPath,
+      appVersion: appVersion,
+    );
+    return built.file;
+  }
+
+  Future<BuiltBackupArchive> buildBackupZipWithManifest({
+    required String outputPath,
+    required String appVersion,
+  }) async {
     final tempRoot = await _getTempDir();
     final nonce = _nextNonce();
     final workDir = Directory(p.join(tempRoot.path, 'backup_build_$nonce'));
@@ -99,29 +369,27 @@ class BackupArchiveService {
         flush: true,
       );
 
-      await outputFile.parent.create(recursive: true);
-      final encoder = ZipFileEncoder();
-      encoder.create(tempZipPath);
-      var encoderClosed = false;
-      try {
-        await encoder.addFile(manifestFile, _manifestFilename);
-        await encoder.addFile(File(snapshotDbPath), _dbFilename);
-        final sortedPosters = snapshotInfo.referencedFilenames.toList()..sort();
-        for (final filename in sortedPosters) {
-          final file = posterStorageService.resolveFile(filename);
-          if (file != null && await file.exists()) {
-            await encoder.addFile(file, '$_postersPrefix$filename');
-          }
-        }
-        await encoder.close();
-        encoderClosed = true;
-      } finally {
-        if (!encoderClosed) {
-          try {
-            await encoder.close();
-          } catch (_) {}
+      final sortedPosters = snapshotInfo.referencedFilenames.toList()..sort();
+      final posterInputs = <_ZipPosterInput>[];
+      for (final filename in sortedPosters) {
+        final file = posterStorageService.resolveFile(filename);
+        if (file != null && await file.exists()) {
+          posterInputs.add((
+            sourcePath: file.path,
+            archiveName: '$_postersPrefix$filename',
+          ));
         }
       }
+
+      await outputFile.parent.create(recursive: true);
+      await Isolate.run(
+        () => _encodeBackupZipInIsolate((
+          tempZipPath: tempZipPath,
+          manifestPath: manifestFile.path,
+          snapshotDbPath: snapshotDbPath,
+          posters: posterInputs,
+        )),
+      );
 
       await _moveFile(tempZipFile, outputFile);
 
@@ -136,7 +404,7 @@ class BackupArchiveService {
         // Orphan cleanup is best-effort and must not fail a finished backup.
       }
 
-      return outputFile;
+      return BuiltBackupArchive(file: outputFile, manifest: manifest);
     } catch (_) {
       await _deleteFileIfExists(tempZipPath);
       rethrow;
@@ -163,86 +431,14 @@ class BackupArchiveService {
     try {
       final stagedDbPath = p.join(stagingDir.path, _dbFilename);
       final stagedPostersPath = p.join(stagingDir.path, 'posters');
-      final BackupManifest manifest;
-
-      final input = InputFileStream(zipPath);
-      try {
-        final archive = ZipDecoder().decodeStream(
-          input,
-          verify: true,
-          throwOnError: true,
-        );
-
-        ArchiveFile? manifestEntry;
-        ArchiveFile? dbEntry;
-        final posterEntries = <String, ArchiveFile>{};
-
-        for (final entry in archive.files) {
-          final normalized = _validateAndNormalizeArchivePath(entry);
-          if (entry.isDirectory) {
-            continue;
-          }
-          if (normalized == _manifestFilename) {
-            if (manifestEntry != null) {
-              throw const RestoreException(
-                RestoreFailureReason.invalidArchive,
-                'Archive contains duplicate manifest.json entries.',
-              );
-            }
-            manifestEntry = entry;
-          } else if (normalized == _dbFilename) {
-            if (dbEntry != null) {
-              throw const RestoreException(
-                RestoreFailureReason.invalidArchive,
-                'Archive contains duplicate scenema.db entries.',
-              );
-            }
-            dbEntry = entry;
-          } else {
-            final basename = normalized.substring(_postersPrefix.length);
-            if (posterEntries.containsKey(basename)) {
-              throw RestoreException(
-                RestoreFailureReason.invalidArchive,
-                'Archive contains duplicate poster entry: $basename',
-              );
-            }
-            posterEntries[basename] = entry;
-          }
-        }
-
-        if (manifestEntry == null) {
-          throw const RestoreException(
-            RestoreFailureReason.invalidArchive,
-            'Archive is missing manifest.json.',
-          );
-        }
-        if (dbEntry == null) {
-          throw const RestoreException(
-            RestoreFailureReason.invalidArchive,
-            'Archive is missing scenema.db.',
-          );
-        }
-
-        manifest = _parseManifest(manifestEntry);
-        if (manifest.schemaVersion > DatabaseHelper.schemaVersion) {
-          throw RestoreException(
-            RestoreFailureReason.futureSchema,
-            'Backup schema version ${manifest.schemaVersion} is newer than '
-            'supported version ${DatabaseHelper.schemaVersion}.',
-          );
-        }
-
-        await _extractEntryToFile(dbEntry, stagedDbPath);
-        if (posterEntries.isNotEmpty) {
-          await Directory(stagedPostersPath).create(recursive: true);
-          for (final item in posterEntries.entries) {
-            final destPath = p.join(stagedPostersPath, item.key);
-            await _extractEntryToFile(item.value, destPath);
-          }
-        }
-      } finally {
-        await input.close();
-      }
+      final manifest = await Isolate.run(
+        () => _extractAndValidateZipInIsolate((
+          zipPath: zipPath,
+          stagedDbPath: stagedDbPath,
+          stagedPostersPath: stagedPostersPath,
+          supportedSchemaVersion: DatabaseHelper.schemaVersion,
+        )),
+      );
 
       await _validateDatabaseFile(stagedDbPath);
 
@@ -429,111 +625,6 @@ class BackupArchiveService {
       );
     } finally {
       await db.close();
-    }
-  }
-
-  BackupManifest _parseManifest(ArchiveFile entry) {
-    final bytes = entry.readBytes();
-    if (bytes == null) {
-      throw const RestoreException(
-        RestoreFailureReason.invalidArchive,
-        'Could not read manifest.json from archive.',
-      );
-    }
-    try {
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, dynamic>) {
-        throw const RestoreException(
-          RestoreFailureReason.invalidArchive,
-          'manifest.json must be a JSON object.',
-        );
-      }
-      return BackupManifest.fromJson(decoded);
-    } on RestoreException {
-      rethrow;
-    } on FormatException catch (e) {
-      throw RestoreException(
-        RestoreFailureReason.invalidArchive,
-        'Invalid manifest.json format: $e',
-      );
-    }
-  }
-
-  String _validateAndNormalizeArchivePath(ArchiveFile entry) {
-    if (entry.symbolicLink != null ||
-        entry.isSymbolicLink ||
-        entry.isHardLink) {
-      throw RestoreException(
-        RestoreFailureReason.invalidArchive,
-        'Archive links are not permitted: ${entry.name}',
-      );
-    }
-
-    final rawName = entry.name;
-    if (rawName.isEmpty || rawName.contains('\u0000')) {
-      throw RestoreException(
-        RestoreFailureReason.invalidArchive,
-        'Invalid archive entry name: $rawName',
-      );
-    }
-
-    final normalized = rawName.replaceAll(r'\', '/');
-    if (normalized.startsWith('/') || _drivePrefixPattern.hasMatch(normalized)) {
-      throw RestoreException(
-        RestoreFailureReason.invalidArchive,
-        'Absolute paths are not permitted in archive: $rawName',
-      );
-    }
-
-    if (entry.isDirectory) {
-      if (normalized == _postersPrefix) {
-        return normalized;
-      }
-      throw RestoreException(
-        RestoreFailureReason.invalidArchive,
-        'Unexpected directory entry in archive: $rawName',
-      );
-    }
-
-    final segments = normalized.split('/');
-    for (final segment in segments) {
-      if (segment.isEmpty || segment == '.' || segment == '..') {
-        throw RestoreException(
-          RestoreFailureReason.invalidArchive,
-          'Unsafe path segment in archive: $rawName',
-        );
-      }
-    }
-
-    if (normalized == _manifestFilename || normalized == _dbFilename) {
-      return normalized;
-    }
-
-    if (normalized.startsWith(_postersPrefix)) {
-      final remainder = normalized.substring(_postersPrefix.length);
-      if (remainder.isNotEmpty &&
-          !remainder.contains('/') &&
-          !remainder.contains(':') &&
-          remainder != '.' &&
-          remainder != '..' &&
-          p.basename(remainder) == remainder) {
-        return normalized;
-      }
-    }
-
-    throw RestoreException(
-      RestoreFailureReason.invalidArchive,
-      'Unexpected file path in archive: $rawName',
-    );
-  }
-
-  Future<void> _extractEntryToFile(ArchiveFile entry, String destPath) async {
-    await File(destPath).parent.create(recursive: true);
-    final output = OutputFileStream(destPath);
-    try {
-      entry.writeContent(output);
-    } finally {
-      await output.close();
     }
   }
 
