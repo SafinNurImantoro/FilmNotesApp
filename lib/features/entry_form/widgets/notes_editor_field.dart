@@ -6,6 +6,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/notes_document_helper.dart';
 import '../../../l10n/app_localizations.dart';
 
 class NotesEditorField extends StatelessWidget {
@@ -124,6 +125,7 @@ class NotesEditorField extends StatelessWidget {
                 expands: false,
                 minHeight: 140,
                 placeholder: l10n.notesHint,
+                contextMenuBuilder: buildQuillContextMenu,
               ),
             ),
           ),

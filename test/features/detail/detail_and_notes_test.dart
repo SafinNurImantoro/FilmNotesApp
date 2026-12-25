@@ -262,6 +262,11 @@ void main() {
         await tester.tap(find.byKey(const Key('notes_edit_button')));
         await tester.pump();
         expect(editCalls, 1);
+
+        // Long-pressing read-only MyNotesCard never throws missing localizations.
+        await tester.longPress(find.byType(QuillEditor));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       },
     );
 

@@ -128,6 +128,15 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         existing?.notesPlainText,
       ),
       selection: const TextSelection.collapsed(offset: 0),
+      config: const QuillControllerConfig(
+        // Prevent Android Notes HTML / malformed clipboard crashes (e.g.
+        // HTML_TEXT_NULL, unsupported CSS colors/units, or unexpected embeds).
+        // ignore: experimental_member_use
+        clipboardConfig: QuillClipboardConfig(
+          // ignore: experimental_member_use
+          enableExternalRichPaste: false,
+        ),
+      ),
     );
     final initialNotes = serializeQuillDocument(_notesController.document);
     _initialNotesDeltaJson = initialNotes.deltaJson;

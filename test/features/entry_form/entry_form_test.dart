@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -1610,6 +1610,106 @@ void main() {
       await waitForAsync(tester, maxTicks: 15);
       expect(saved?.watchStatus, WatchStatus.upcoming);
       expect(saved?.watchedDate, isNull);
+    },
+  );
+
+  testWidgets(
+    'notes_editor_long_press_paste_uses_material_ui_menu_and_ignores_html_bridge',
+    (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return <String, Object?>{'text': 'Copied from phone notes\nLine 2'};
+        }
+        if (call.method == 'Clipboard.hasStrings') {
+          return <String, Object?>{'value': true};
+        }
+        return null;
+      });
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: const EntryFormScreen(),
+      );
+
+      final editorFinder = find.byType(QuillEditor);
+      await tester.ensureVisible(editorFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(editorFinder);
+      await tester.pumpAndSettle();
+      await tester.longPress(editorFinder);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final pasteFinder = find.text('Tempel');
+      expect(pasteFinder, findsOneWidget);
+
+      await tester.tap(pasteFinder);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final editor = tester.widget<QuillEditor>(editorFinder);
+      expect(
+        // ignore: experimental_member_use
+        editor.controller.config.clipboardConfig?.enableExternalRichPaste,
+        isFalse,
+      );
+      expect(
+        editor.controller.document.toPlainText().trimRight(),
+        'Copied from phone notes\nLine 2',
+      );
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'notes_editor_paste_replaces_existing_selection_without_range_error',
+    (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return <String, Object?>{'text': 'OK'};
+        }
+        if (call.method == 'Clipboard.hasStrings') {
+          return <String, Object?>{'value': true};
+        }
+        return null;
+      });
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: const EntryFormScreen(),
+      );
+
+      final editorFinder = find.byType(QuillEditor);
+      await tester.ensureVisible(editorFinder);
+      final editor = tester.widget<QuillEditor>(editorFinder);
+      editor.controller.document.insert(0, 'Hello wonderful world');
+      editor.controller.updateSelection(
+        const TextSelection(baseOffset: 6, extentOffset: 15),
+        ChangeSource.local,
+      );
+      await tester.pump();
+
+      // ignore: experimental_member_use
+      await editor.controller.clipboardPaste();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        editor.controller.document.toPlainText().trimRight(),
+        'Hello OK world',
+      );
     },
   );
 }

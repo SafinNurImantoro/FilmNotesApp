@@ -164,6 +164,7 @@ class _MyNotesCardState extends State<MyNotesCard> {
                       showCursor: false,
                       enableInteractiveSelection: true,
                       padding: EdgeInsets.zero,
+                      contextMenuBuilder: buildQuillContextMenu,
                     ),
                   ),
           ),

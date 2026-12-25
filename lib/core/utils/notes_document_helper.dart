@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Builds a Quill [Document] from stored Delta JSON, falling back to plain text
 /// if the JSON is missing, malformed, or not a non-empty Delta list.
@@ -34,5 +35,20 @@ Document buildQuillDocument(String? deltaJson, String? plainText) {
   return (
     deltaJson: jsonEncode(document.toDelta().toJson()),
     plainText: plain,
+  );
+}
+
+/// Builds the selection/paste context menu using `package:material_ui` so
+/// `QuillEditor` does not look up legacy `package:flutter/material`
+/// `MaterialLocalizations` (which is absent under `material_ui`'s `MaterialApp`).
+Widget buildQuillContextMenu(
+  BuildContext context,
+  QuillRawEditorState rawEditorState,
+) {
+  return TextFieldTapRegion(
+    child: AdaptiveTextSelectionToolbar.buttonItems(
+      buttonItems: rawEditorState.contextMenuButtonItems,
+      anchors: rawEditorState.contextMenuAnchors,
+    ),
   );
 }
