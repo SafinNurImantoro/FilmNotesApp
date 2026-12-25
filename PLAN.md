@@ -582,3 +582,27 @@ e:\Ngulik\FilmNotesApp\
 - [x] **Step 6:** Tambahkan stress/benchmark test lokal terisolasi (`test/performance/performance_benchmark_test.dart`) dengan 250 entri & 40 poster JPEG (tanpa menyentuh data HP).
 - [x] **Step 7:** Jalankan `flutter test`, `flutter analyze`, build `flutter build apk --release --split-per-abi --dart-define-from-file=secrets.json`, dan live profiling (`am start -W`, `dumpsys meminfo`, `dumpsys gfxinfo`, `logcat`) di **TECNO LG8n** (`09400372AK000511`).
 
+---
+
+## Milestone 8 — Revisi Client 1: My Notes Read-Only di Detail & Editor di Form Tambah/Edit
+
+**Skills:** `writing-plans`, `test-driven-development`, `anti-slop`, `ponytail`, `verification-before-completion`
+
+- [x] **Step 1:** Buat shared helper `lib/core/utils/notes_document_helper.dart` (`buildQuillDocument` dengan fallback aman untuk JSON delta korup & `serializeQuillDocument` yang mengembalikan `null` bila kosong/whitespace).
+- [x] **Step 2:** Tambahkan l10n `notesEmpty` (`"No notes yet"` / `"Belum ada catatan"`) dan `statusUpcoming` (`"Upcoming"` / `"Segera Tayang"`), lalu jalankan `flutter gen-l10n`.
+- [x] **Step 3:** Refaktor `lib/features/detail/widgets/my_notes_card.dart` menjadi murni *read-only* (tanpa toolbar, tanpa kotak edit, tanpa tombol *Save Notes*), tetap tampil saat kosong dengan tombol ikon **Edit** (`notes_edit_button`) di header, serta sinkronkan dokumen di `didUpdateWidget` dan `Flexible` pada judul agar bebas overflow di `360dp` + `2.0x` text scale.
+- [x] **Step 4:** Buat `lib/features/entry_form/widgets/notes_editor_field.dart` (5 tombol dasar Quill) dan integrasikan ke `lib/features/entry_form/entry_form_screen.dart` untuk mode Tambah & Edit; simpan/bersihkan `notes_*` atomik saat tombol *Save* ditekan sembari tetap menjaga timestamp & concurrent edit bila catatan tidak disentuh.
+- [x] **Step 5:** Perbarui `detail_and_notes_test.dart` dan `entry_form_test.dart` (33/33 PASS), jalankan `flutter analyze` (0 issue), lalu commit (`6e36b9d`).
+
+---
+
+## Milestone 9 — Revisi Client 2: Filter Upcoming, TMDB Auto-Detect, Badge Status Poster & Stats
+
+**Skills:** `writing-plans`, `test-driven-development`, `anti-slop`, `ponytail`, `verification-before-completion`
+
+- [x] **Step 1:** Tambah `WatchStatus.upcoming('upcoming')` pada `lib/data/db/models/media_entry.dart` (DB schema tetap `v1`, backup `.zip` & Drive tetap kompatibel).
+- [x] **Step 2:** Tambah `releaseDate` (`YYYY-MM-DD`) dan `isUpcomingRelease({DateTime? now})` pada `TmdbDetails` + parsing di `TmdbService.fetchDetails`.
+- [x] **Step 3:** Tambah konstanta warna status terpadu di `AppColors` (`statusWatched`, `statusWatching`, `statusWantToWatch`, `statusUpcoming`) dan integrasikan `countUpcoming` ke `StatsRepository` (`totalEntries` menyertakan `countUpcoming`) serta bar/legend `StatsScreen`.
+- [x] **Step 4:** Tambah `toggleUpcoming()` di `EntryFilterNotifier`, pill cepat `home_upcoming_filter` (*Segera Tayang / Upcoming*) di sebelah *Favorit* yang sinkron 2 arah dengan dropdown Status, opsi `WatchStatus.upcoming` di `DetailScreen` & `EntryFormScreen` (auto-pilih bila `prefillTmdb` rilis masa depan), serta badge 4 status tontonan pada seluruh `PosterCard` (`poster_status_badge_<id>`).
+- [x] **Step 5:** Tambah/perbarui test di `database_and_repositories_test.dart`, `tmdb_service_test.dart`, `stats_repository_test.dart`, `stats_screen_test.dart`, `home_screen_test.dart`, `entry_form_test.dart`, dan `detail_and_notes_test.dart`; jalankan `flutter analyze` (0 issue) dan full `flutter test` (148/148 PASS), lalu commit.
+
