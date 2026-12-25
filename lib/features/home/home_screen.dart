@@ -396,8 +396,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(width: 6),
                   _FilterPill(
                     key: const Key('home_status_filter'),
-                    label: _statusLabel(l10n, filter.status),
-                    selected: filter.status != null,
+                    label: _statusLabel(
+                      l10n,
+                      filter.status == WatchStatus.upcoming
+                          ? null
+                          : filter.status,
+                    ),
+                    selected:
+                        filter.status != null &&
+                        filter.status != WatchStatus.upcoming,
                     trailingIcon: Icons.keyboard_arrow_down_rounded,
                     onTap: () => _showStatusSheet(filter.status),
                   ),

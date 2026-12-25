@@ -359,30 +359,6 @@ abstract class AppLocalizations {
   /// **'Last edited: {time}'**
   String notesLastEdited(String time);
 
-  /// No description provided for @notesSaveButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Notes'**
-  String get notesSaveButton;
-
-  /// No description provided for @notesSaving.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving...'**
-  String get notesSaving;
-
-  /// No description provided for @notesSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved'**
-  String get notesSaved;
-
-  /// No description provided for @notesUnsaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Unsaved changes'**
-  String get notesUnsaved;
-
   /// No description provided for @notesHint.
   ///
   /// In en, this message translates to:

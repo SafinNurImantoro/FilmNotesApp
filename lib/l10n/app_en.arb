@@ -72,10 +72,6 @@
       }
     }
   },
-  "notesSaveButton": "Save Notes",
-  "notesSaving": "Saving...",
-  "notesSaved": "Saved",
-  "notesUnsaved": "Unsaved changes",
   "notesHint": "Write your thoughts, favorite scenes, or quotes...",
   "notesEmpty": "No notes yet",
   "entryNewTitle": "Add Entry",

@@ -277,7 +277,8 @@ void main() {
                 child: MyNotesCard(
                   initialDeltaJson: null,
                   initialPlainText: '   \n',
-                  lastEditedMs: null,
+                  lastEditedMs: DateTime(2026, 12, 21, 23, 46)
+                      .millisecondsSinceEpoch,
                   onEdit: () => editCalls++,
                 ),
               ),
@@ -287,6 +288,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.textContaining('Terakhir diubah:'), findsNothing);
         expect(find.byType(QuillEditor), findsNothing);
         expect(find.byType(QuillSimpleToolbar), findsNothing);
         expect(find.byKey(const Key('notes_save_button')), findsNothing);
@@ -383,7 +385,7 @@ void main() {
                 padding: const EdgeInsets.all(16),
                 child: MyNotesCard(
                   initialDeltaJson: null,
-                  initialPlainText: null,
+                  initialPlainText: 'Header layout note',
                   lastEditedMs: DateTime(2026, 12, 21, 23, 46).millisecondsSinceEpoch,
                   onEdit: () {},
                 ),

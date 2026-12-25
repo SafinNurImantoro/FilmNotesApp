@@ -302,6 +302,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
 
     setState(() {
       _isSaving = true;
+      _notesController.readOnly = true;
     });
 
     try {
@@ -318,6 +319,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
           if (mounted) {
             setState(() {
               _isSaving = false;
+              _notesController.readOnly = false;
             });
           }
           return;
@@ -335,6 +337,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
           if (mounted) {
             setState(() {
               _isSaving = false;
+              _notesController.readOnly = false;
             });
           }
           return;
@@ -439,6 +442,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
             if (mounted) {
               setState(() {
                 _isSaving = false;
+                _notesController.readOnly = false;
               });
               Navigator.of(context).pop(null);
             }
@@ -532,6 +536,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       if (mounted) {
         setState(() {
           _isSaving = false;
+          _notesController.readOnly = false;
         });
       }
     }

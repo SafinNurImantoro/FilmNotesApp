@@ -152,18 +152,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get notesSaveButton => 'Simpan Catatan';
-
-  @override
-  String get notesSaving => 'Menyimpan...';
-
-  @override
-  String get notesSaved => 'Tersimpan';
-
-  @override
-  String get notesUnsaved => 'Perubahan belum disimpan';
-
-  @override
   String get notesHint => 'Tulis kesan, adegan favorit, atau kutipan...';
 
   @override

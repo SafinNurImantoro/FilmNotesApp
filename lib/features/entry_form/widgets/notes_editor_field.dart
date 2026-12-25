@@ -25,7 +25,6 @@ class NotesEditorField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    controller.readOnly = !enabled;
 
     return Container(
       decoration: BoxDecoration(

@@ -152,18 +152,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notesSaveButton => 'Save Notes';
-
-  @override
-  String get notesSaving => 'Saving...';
-
-  @override
-  String get notesSaved => 'Saved';
-
-  @override
-  String get notesUnsaved => 'Unsaved changes';
-
-  @override
   String get notesHint => 'Write your thoughts, favorite scenes, or quotes...';
 
   @override

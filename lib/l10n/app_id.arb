@@ -72,10 +72,6 @@
       }
     }
   },
-  "notesSaveButton": "Simpan Catatan",
-  "notesSaving": "Menyimpan...",
-  "notesSaved": "Tersimpan",
-  "notesUnsaved": "Perubahan belum disimpan",
   "notesHint": "Tulis kesan, adegan favorit, atau kutipan...",
   "notesEmpty": "Belum ada catatan",
   "entryNewTitle": "Tambah Tontonan",

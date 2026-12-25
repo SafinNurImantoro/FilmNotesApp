@@ -60,7 +60,10 @@ class _MyNotesCardState extends State<MyNotesCard> {
         widget.initialPlainText != oldWidget.initialPlainText) {
       final previousController = _controller;
       _controller = _createReadOnlyController();
-      previousController.dispose();
+      // Defer disposal until after QuillRawEditor detaches in this build pass.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        previousController.dispose();
+      });
     }
   }
 
@@ -113,7 +116,7 @@ class _MyNotesCardState extends State<MyNotesCard> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: formattedTimestamp == null
+                child: (_isEmpty || formattedTimestamp == null)
                     ? const SizedBox.shrink()
                     : Text(
                         l10n.notesLastEdited(formattedTimestamp),

@@ -464,10 +464,15 @@ void main() {
     expect(find.byType(PosterCard), findsOneWidget);
     expect(find.text('Omega'), findsOneWidget);
 
+    // Quick Upcoming pill stays highlighted without duplicating its label on Status dropdown.
     final statusButton = find.byKey(const Key('home_status_filter'));
     expect(
-      find.descendant(of: statusButton, matching: find.text('Segera Tayang')),
+      find.descendant(of: statusButton, matching: find.text('Semua Status')),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(of: statusButton, matching: find.text('Segera Tayang')),
+      findsNothing,
     );
 
     // Tap quick Upcoming pill again to clear filter.
