@@ -37,6 +37,7 @@ class _ColorPickerSheetState extends State<ColorPickerSheet> {
   late double _hue;
   late double _saturation;
   late double _lightness;
+  Color? _exactColor;
 
   @override
   void initState() {
@@ -49,9 +50,11 @@ class _ColorPickerSheetState extends State<ColorPickerSheet> {
     _hue = hsl.hue.clamp(0.0, 360.0);
     _saturation = hsl.saturation.clamp(_minSaturation, 1.0);
     _lightness = hsl.lightness.clamp(_minLightness, _maxLightness);
+    _exactColor = Color(color.toARGB32() | 0xFF000000);
   }
 
   Color get _selectedColor =>
+      _exactColor ??
       HSLColor.fromAHSL(1.0, _hue, _saturation, _lightness).toColor();
 
   @override
@@ -216,7 +219,10 @@ class _ColorPickerSheetState extends State<ColorPickerSheet> {
               max: 360.0,
               trackColors: hueTrackColors,
               thumbColor: previewColor,
-              onChanged: (value) => setState(() => _hue = value),
+              onChanged: (value) => setState(() {
+                _exactColor = null;
+                _hue = value;
+              }),
             ),
             const SizedBox(height: 12),
             _GradientSlider(
@@ -228,7 +234,10 @@ class _ColorPickerSheetState extends State<ColorPickerSheet> {
               max: 1.0,
               trackColors: satTrackColors,
               thumbColor: previewColor,
-              onChanged: (value) => setState(() => _saturation = value),
+              onChanged: (value) => setState(() {
+                _exactColor = null;
+                _saturation = value;
+              }),
             ),
             const SizedBox(height: 12),
             _GradientSlider(
@@ -240,7 +249,10 @@ class _ColorPickerSheetState extends State<ColorPickerSheet> {
               max: _maxLightness,
               trackColors: lightTrackColors,
               thumbColor: previewColor,
-              onChanged: (value) => setState(() => _lightness = value),
+              onChanged: (value) => setState(() {
+                _exactColor = null;
+                _lightness = value;
+              }),
             ),
             const SizedBox(height: 18),
             Wrap(

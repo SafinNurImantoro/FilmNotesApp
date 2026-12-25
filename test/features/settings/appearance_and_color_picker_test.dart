@@ -174,5 +174,42 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'ColorPickerSheet preserves exact preset RGB when saved without dragging',
+      (tester) async {
+        const slateInk = Color(0xFF475569);
+        Color? result;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('id'),
+            theme: AppTheme.light(seedColor: slateInk),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    result = await ColorPickerSheet.show(
+                      context,
+                      initialColor: slateInk,
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('color_picker_save_button')));
+        await tester.pumpAndSettle();
+
+        expect(result?.toARGB32(), slateInk.toARGB32());
+      },
+    );
   });
 }

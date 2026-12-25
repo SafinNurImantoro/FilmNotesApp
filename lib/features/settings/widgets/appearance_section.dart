@@ -16,7 +16,6 @@ class AppearanceSection extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final seedColor = ref.watch(themeSeedColorProvider);
     final isCustomSelected = !ScenemaThemeConfig.isPreset(seedColor);
-    final languageCode = Localizations.localeOf(context).languageCode;
 
     return Material(
       color: colors.surface,
@@ -109,8 +108,7 @@ class AppearanceSection extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  ScenemaThemeConfig.findPreset(seedColor)
-                          ?.localizedName(languageCode) ??
+                  ScenemaThemeConfig.findPreset(seedColor)?.name ??
                       ScenemaThemeConfig.toHexRgb(seedColor),
                   style: TextStyle(
                     fontSize: 12,
@@ -129,7 +127,7 @@ class AppearanceSection extends ConsumerWidget {
                   _PresetSwatchButton(
                     key: Key('theme_preset_${preset.id}'),
                     color: preset.seedColor,
-                    label: preset.localizedName(languageCode),
+                    label: preset.name,
                     selected:
                         seedColor.toARGB32() == preset.seedColor.toARGB32(),
                     onTap: () => ref
@@ -142,14 +140,13 @@ class AppearanceSection extends ConsumerWidget {
                   selected: isCustomSelected,
                   activeColor: seedColor,
                   onTap: () async {
+                    final notifier = ref.read(themeSeedColorProvider.notifier);
                     final picked = await ColorPickerSheet.show(
                       context,
                       initialColor: seedColor,
                     );
                     if (picked != null) {
-                      await ref
-                          .read(themeSeedColorProvider.notifier)
-                          .setSeedColor(picked);
+                      await notifier.setSeedColor(picked);
                     }
                   },
                 ),

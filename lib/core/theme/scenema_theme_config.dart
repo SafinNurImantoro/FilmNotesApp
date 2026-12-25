@@ -5,18 +5,13 @@ import 'package:material_ui/material_ui.dart';
 class ThemeColorPreset {
   const ThemeColorPreset({
     required this.id,
-    required this.nameEn,
-    required this.nameId,
+    required this.name,
     required this.seedColor,
   });
 
   final String id;
-  final String nameEn;
-  final String nameId;
+  final String name;
   final Color seedColor;
-
-  String localizedName(String languageCode) =>
-      languageCode == 'id' ? nameId : nameEn;
 }
 
 class ScenemaThemeConfig {
@@ -29,50 +24,42 @@ class ScenemaThemeConfig {
   static const List<ThemeColorPreset> presets = <ThemeColorPreset>[
     ThemeColorPreset(
       id: 'lumi_lavender',
-      nameEn: 'Lumi Lavender',
-      nameId: 'Lumi Lavender',
+      name: 'Lumi Lavender',
       seedColor: Color(0xFF5B4FE0),
     ),
     ThemeColorPreset(
       id: 'sakura_blossom',
-      nameEn: 'Sakura',
-      nameId: 'Sakura',
+      name: 'Sakura',
       seedColor: Color(0xFFD94B7C),
     ),
     ThemeColorPreset(
       id: 'matcha_sage',
-      nameEn: 'Matcha',
-      nameId: 'Matcha',
+      name: 'Matcha',
       seedColor: Color(0xFF2E8B57),
     ),
     ThemeColorPreset(
       id: 'ocean_mist',
-      nameEn: 'Ocean',
-      nameId: 'Ocean',
+      name: 'Ocean',
       seedColor: Color(0xFF2563EB),
     ),
     ThemeColorPreset(
       id: 'sunset_coral',
-      nameEn: 'Sunset Coral',
-      nameId: 'Sunset Coral',
+      name: 'Sunset Coral',
       seedColor: Color(0xFFE05A3A),
     ),
     ThemeColorPreset(
       id: 'honey_amber',
-      nameEn: 'Honey Amber',
-      nameId: 'Honey Amber',
+      name: 'Honey Amber',
       seedColor: Color(0xFFB8720A),
     ),
     ThemeColorPreset(
       id: 'berry_plum',
-      nameEn: 'Berry Plum',
-      nameId: 'Berry Plum',
+      name: 'Berry Plum',
       seedColor: Color(0xFF8E3B96),
     ),
     ThemeColorPreset(
       id: 'slate_ink',
-      nameEn: 'Slate Ink',
-      nameId: 'Slate Ink',
+      name: 'Slate Ink',
       seedColor: Color(0xFF475569),
     ),
   ];
@@ -235,7 +222,7 @@ class ScenemaColors extends ThemeExtension<ScenemaColors> {
     final Color onPrimary = const Color(0xFFFFFFFF);
     final Color textPrimary;
     final Color textSecondary;
-    final Color ratingStar = const Color(0xFFC48200);
+    final Color ratingStar = const Color(0xFF8F5D00);
     final Color ratingPillBg = const Color(0xFFFFD166);
     final Color ratingPillFg = const Color(0xFF1E1B3A);
     final Color danger;
@@ -278,9 +265,9 @@ class ScenemaColors extends ThemeExtension<ScenemaColors> {
       var basePrimary = seedHsl
           .withLightness(seedHsl.lightness.clamp(0.28, 0.52))
           .toColor();
-      primary = ScenemaThemeConfig.ensureContrast(
+      primary = ScenemaThemeConfig.ensureContrastAgainstAll(
         basePrimary,
-        onPrimary,
+        <Color>[onPrimary, background, elevatedSurface],
         4.6,
         darken: true,
       );
@@ -406,15 +393,9 @@ class ScenemaColors extends ThemeExtension<ScenemaColors> {
         : seedHsl.saturation.clamp(0.35, 0.80);
     var primary = HSLColor.fromAHSL(1, hue, primarySat, 0.68).toColor();
     const onPrimary = Color(0xFF110F1D);
-    primary = ScenemaThemeConfig.ensureContrast(
+    primary = ScenemaThemeConfig.ensureContrastAgainstAll(
       primary,
-      surface,
-      4.6,
-      darken: false,
-    );
-    primary = ScenemaThemeConfig.ensureContrast(
-      primary,
-      onPrimary,
+      <Color>[surface, elevatedSurface, onPrimary],
       4.6,
       darken: false,
     );

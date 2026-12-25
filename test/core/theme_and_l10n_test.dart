@@ -92,9 +92,73 @@ void main() {
             greaterThanOrEqualTo(4.5),
             reason: '$label onPrimary vs primary for $hex',
           );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.ratingStar, c.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label ratingStar vs surface for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.ratingStar, c.elevatedSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label ratingStar vs elevatedSurface for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.primary, c.background),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label primary vs background for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.primary, c.elevatedSurface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label primary vs elevatedSurface for $hex',
+          );
         }
       }
     });
+
+    testWidgets(
+      'ChoiceChip and FilterChip selected label color resolves to onPrimary',
+      (tester) async {
+        for (final (label, theme) in <(String, ThemeData)>[
+          ('light', AppTheme.light()),
+          ('dark', AppTheme.dark()),
+        ]) {
+          final colors = theme.extension<ScenemaColors>()!;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: Wrap(
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: const Text('Choice'),
+                      selected: true,
+                      onSelected: (_) {},
+                    ),
+                    FilterChip(
+                      label: const Text('Filter'),
+                      selected: true,
+                      onSelected: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final choiceStyle = DefaultTextStyle.of(
+            tester.element(find.text('Choice')),
+          ).style;
+          final filterStyle = DefaultTextStyle.of(
+            tester.element(find.text('Filter')),
+          ).style;
+          expect(choiceStyle.color, colors.onPrimary, reason: '$label choice');
+          expect(filterStyle.color, colors.onPrimary, reason: '$label filter');
+          expect(theme.chipTheme.checkmarkColor, colors.onPrimary);
+        }
+      },
+    );
   });
 
   group('AppLocalizations', () {

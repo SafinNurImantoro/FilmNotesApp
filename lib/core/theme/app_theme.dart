@@ -32,43 +32,25 @@ class AppTheme {
     required ScenemaColors colors,
   }) {
     final isDark = brightness == Brightness.dark;
-    final colorScheme = isDark
-        ? ColorScheme.dark(
-            primary: colors.primary,
-            onPrimary: colors.onPrimary,
-            secondary: colors.primary,
-            onSecondary: colors.onPrimary,
-            error: colors.danger,
-            onError: ScenemaThemeConfig.pickReadableInk(colors.danger),
-            surface: colors.surface,
-            onSurface: colors.textPrimary,
-            onSurfaceVariant: colors.textSecondary,
-            outline: colors.border,
-            outlineVariant: colors.border,
-            surfaceContainerLowest: colors.background,
-            surfaceContainerLow: colors.surface,
-            surfaceContainer: colors.surface,
-            surfaceContainerHigh: colors.elevatedSurface,
-            surfaceContainerHighest: colors.highlightContainer,
-          )
-        : ColorScheme.light(
-            primary: colors.primary,
-            onPrimary: colors.onPrimary,
-            secondary: colors.primary,
-            onSecondary: colors.onPrimary,
-            error: colors.danger,
-            onError: ScenemaThemeConfig.pickReadableInk(colors.danger),
-            surface: colors.surface,
-            onSurface: colors.textPrimary,
-            onSurfaceVariant: colors.textSecondary,
-            outline: colors.border,
-            outlineVariant: colors.border,
-            surfaceContainerLowest: colors.background,
-            surfaceContainerLow: colors.surface,
-            surfaceContainer: colors.surface,
-            surfaceContainerHigh: colors.elevatedSurface,
-            surfaceContainerHighest: colors.highlightContainer,
-          );
+    final colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: colors.primary,
+      onPrimary: colors.onPrimary,
+      secondary: colors.primary,
+      onSecondary: colors.onPrimary,
+      error: colors.danger,
+      onError: ScenemaThemeConfig.pickReadableInk(colors.danger),
+      surface: colors.surface,
+      onSurface: colors.textPrimary,
+      onSurfaceVariant: colors.textSecondary,
+      outline: colors.border,
+      outlineVariant: colors.border,
+      surfaceContainerLowest: colors.background,
+      surfaceContainerLow: colors.surface,
+      surfaceContainer: colors.surface,
+      surfaceContainerHigh: colors.elevatedSurface,
+      surfaceContainerHighest: colors.highlightContainer,
+    );
 
     final baseTextTheme =
         (isDark ? ThemeData.dark() : ThemeData.light()).textTheme.apply(
@@ -161,16 +143,16 @@ class AppTheme {
         backgroundColor: colors.elevatedSurface,
         selectedColor: colors.primary,
         disabledColor: colors.surface,
+        checkmarkColor: colors.onPrimary,
         labelStyle: TextStyle(
           fontFamily: fontFamily,
-          color: colors.textPrimary,
-          fontSize: 12,
-        ),
-        secondaryLabelStyle: TextStyle(
-          fontFamily: fontFamily,
-          color: colors.onPrimary,
           fontSize: 12,
           fontWeight: FontWeight.w600,
+          color: WidgetStateColor.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? colors.onPrimary
+                : colors.textPrimary;
+          }),
         ),
         side: BorderSide(color: colors.border),
         shape: RoundedRectangleBorder(
