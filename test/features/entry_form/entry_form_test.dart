@@ -21,6 +21,7 @@ import 'package:scenema/data/tmdb/tmdb_service.dart';
 import 'package:scenema/features/detail/detail_screen.dart';
 import 'package:scenema/features/entry_form/entry_form_screen.dart';
 import 'package:scenema/features/entry_form/tmdb_search_screen.dart';
+import 'package:scenema/features/entry_form/widgets/notes_editor_field.dart';
 import 'package:scenema/features/home/home_screen.dart';
 import 'package:scenema/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1328,6 +1329,236 @@ void main() {
       expect(tmdb.searchQueries, <String>['Pulp Fiction', 'Pulp Fiction']);
       expect(find.text('Pulp Fiction'), findsWidgets);
       expect(find.byKey(const Key('tmdb_result_movie_680')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'notes_editor_toolbar_contains_only_5_basic_formatting_controls',
+    (tester) async {
+      final controller = QuillController.basic();
+      final focusNode = FocusNode();
+      final scrollController = ScrollController();
+      addTearDown(controller.dispose);
+      addTearDown(focusNode.dispose);
+      addTearDown(scrollController.dispose);
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotesEditorField(
+              controller: controller,
+              focusNode: focusNode,
+              scrollController: scrollController,
+              enabled: true,
+            ),
+          ),
+        ),
+      );
+
+      final toolbar = tester.widget<QuillSimpleToolbar>(
+        find.byType(QuillSimpleToolbar),
+      );
+      expect(toolbar.config.multiRowsDisplay, isFalse);
+      expect(toolbar.config.showDividers, isFalse);
+      expect(toolbar.config.embedButtons, isNull);
+      expect(toolbar.config.customButtons, isEmpty);
+
+      final toggleButtons = tester
+          .widgetList<QuillToolbarToggleStyleButton>(
+            find.byType(QuillToolbarToggleStyleButton),
+          )
+          .toList();
+      expect(toggleButtons, hasLength(5));
+      final attrs = toggleButtons
+          .map((btn) => '${btn.attribute.key}:${btn.attribute.value}')
+          .toSet();
+      expect(
+        attrs,
+        <String>{
+          '${Attribute.bold.key}:${Attribute.bold.value}',
+          '${Attribute.italic.key}:${Attribute.italic.value}',
+          '${Attribute.underline.key}:${Attribute.underline.value}',
+          '${Attribute.ul.key}:${Attribute.ul.value}',
+          '${Attribute.ol.key}:${Attribute.ol.value}',
+        },
+      );
+    },
+  );
+
+  testWidgets(
+    'manual_add_saves_rich_text_notes_and_persists_to_detail_readonly',
+    (tester) async {
+      MediaEntry? saved;
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_add_notes'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => const EntryFormScreen(),
+                  ),
+                );
+                if (saved != null && context.mounted) {
+                  await Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DetailScreen(entryId: saved!.id),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Add'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_add_notes')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      await tester.enterText(
+        find.byKey(const Key('entry_title_field')),
+        'Blade Runner',
+      );
+      final editorFinder = find.byType(QuillEditor);
+      await tester.ensureVisible(editorFinder);
+      final editor = tester.widget<QuillEditor>(editorFinder);
+      editor.controller.document.insert(0, 'Tears in rain');
+      editor.controller.formatText(0, 5, Attribute.bold);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+
+      expect(saved, isNotNull);
+      expect(saved!.notesPlainText, 'Tears in rain');
+      expect(saved!.notesDeltaJson, contains('"bold":true'));
+      expect(saved!.notesUpdatedAt, isNotNull);
+
+      expect(find.byType(DetailScreen), findsOneWidget);
+      expect(find.byType(QuillSimpleToolbar), findsNothing);
+      final detailEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      expect(detailEditor.controller.readOnly, isTrue);
+      expect(
+        detailEditor.controller.document.toPlainText().trimRight(),
+        'Tears in rain',
+      );
+    },
+  );
+
+  testWidgets(
+    'edit_entry_updates_notes_and_clears_notes_when_emptied',
+    (tester) async {
+      final existing = await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          const MediaEntry(
+            id: 'edit-notes-1',
+            mediaType: MediaType.movie,
+            title: 'Whiplash',
+            notesDeltaJson: '[{"insert":"Not my tempo\\n"}]',
+            notesPlainText: 'Not my tempo',
+            notesUpdatedAt: 1700000001000,
+            createdAt: 1700000000000,
+            updatedAt: 1700000001000,
+          ),
+        ),
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: DetailScreen(entryId: existing!.id),
+      );
+
+      // Update notes via DetailScreen -> notes_edit_button -> EntryFormScreen.
+      final editBtn = find.byKey(const Key('notes_edit_button'));
+      await tester.ensureVisible(editBtn);
+      await tester.tap(editBtn);
+      await waitForAsync(tester, maxTicks: 8);
+
+      final formEditorFinder = find.byType(QuillEditor);
+      await tester.ensureVisible(formEditorFinder);
+      final formEditor = tester.widget<QuillEditor>(formEditorFinder);
+      expect(
+        formEditor.controller.document.toPlainText().trimRight(),
+        'Not my tempo',
+      );
+      formEditor.controller.document.insert(12, ' — finale!');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+
+      MediaEntry? persisted = await tester.runAsync<MediaEntry?>(
+        () => mediaRepo.getById(existing.id),
+      );
+      expect(persisted?.notesPlainText, 'Not my tempo — finale!');
+      expect(
+        tester
+            .widget<QuillEditor>(find.byType(QuillEditor))
+            .controller
+            .document
+            .toPlainText()
+            .trimRight(),
+        'Not my tempo — finale!',
+      );
+
+      // Clear notes to whitespace only -> clears columns to null & shows empty state.
+      await tester.ensureVisible(find.byKey(const Key('notes_edit_button')));
+      await tester.tap(find.byKey(const Key('notes_edit_button')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      final clearEditor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      final length = clearEditor.controller.document.length - 1;
+      clearEditor.controller.document.replace(0, length, '   ');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+
+      persisted = await tester.runAsync<MediaEntry?>(
+        () => mediaRepo.getById(existing.id),
+      );
+      expect(persisted?.notesDeltaJson, isNull);
+      expect(persisted?.notesPlainText, isNull);
+      expect(persisted?.notesUpdatedAt, isNull);
+      expect(find.text('Belum ada catatan'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'edit_entry_degrades_gracefully_on_malformed_delta_json',
+    (tester) async {
+      final existing = await tester.runAsync(
+        () => mediaRepo.upsertEntry(
+          const MediaEntry(
+            id: 'corrupt-notes-1',
+            mediaType: MediaType.movie,
+            title: 'Oldboy',
+            notesDeltaJson: '{broken json',
+            notesPlainText: 'Hallway fight',
+            notesUpdatedAt: 1700000001000,
+            createdAt: 1700000000000,
+            updatedAt: 1700000001000,
+          ),
+        ),
+      );
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: EntryFormScreen(existingEntry: existing),
+      );
+
+      expect(tester.takeException(), isNull);
+      final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      expect(
+        editor.controller.document.toPlainText().trimRight(),
+        'Hallway fight',
+      );
     },
   );
 }

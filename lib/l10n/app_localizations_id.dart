@@ -70,6 +70,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get statusWantToWatch => 'Mau Ditonton';
 
   @override
+  String get statusUpcoming => 'Segera Tayang';
+
+  @override
   String get sortLabel => 'Urutkan';
 
   @override
@@ -162,6 +165,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get notesHint => 'Tulis kesan, adegan favorit, atau kutipan...';
+
+  @override
+  String get notesEmpty => 'Belum ada catatan';
 
   @override
   String get entryNewTitle => 'Tambah Tontonan';

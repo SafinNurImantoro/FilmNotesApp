@@ -70,6 +70,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusWantToWatch => 'Want to Watch';
 
   @override
+  String get statusUpcoming => 'Upcoming';
+
+  @override
   String get sortLabel => 'Sort';
 
   @override
@@ -162,6 +165,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notesHint => 'Write your thoughts, favorite scenes, or quotes...';
+
+  @override
+  String get notesEmpty => 'No notes yet';
 
   @override
   String get entryNewTitle => 'Add Entry';

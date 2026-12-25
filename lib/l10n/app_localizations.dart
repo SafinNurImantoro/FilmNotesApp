@@ -209,6 +209,12 @@ abstract class AppLocalizations {
   /// **'Want to Watch'**
   String get statusWantToWatch;
 
+  /// No description provided for @statusUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get statusUpcoming;
+
   /// No description provided for @sortLabel.
   ///
   /// In en, this message translates to:
@@ -382,6 +388,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Write your thoughts, favorite scenes, or quotes...'**
   String get notesHint;
+
+  /// No description provided for @notesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet'**
+  String get notesEmpty;
 
   /// No description provided for @entryNewTitle.
   ///

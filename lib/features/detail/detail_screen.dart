@@ -272,11 +272,6 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     final heroBackgroundFile = rawBackdropFile ?? posterFile;
     final errorColor = Theme.of(context).colorScheme.error;
 
-    // Capture container before callbacks so flush-on-dispose never uses a
-    // deactivated BuildContext.
-    final container = ProviderScope.containerOf(context, listen: false);
-    final mediaRepo = container.read(mediaRepositoryProvider);
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SingleChildScrollView(
@@ -451,21 +446,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                     initialDeltaJson: entry.notesDeltaJson,
                     initialPlainText: entry.notesPlainText,
                     lastEditedMs: entry.notesUpdatedAt,
-                    onSave: (deltaJson, plainText) async {
-                      if (_isDeleted) {
-                        return;
-                      }
-                      await mediaRepo.updateNotes(
-                        entry.id,
-                        deltaJson: deltaJson,
-                        plainText: plainText,
-                        updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-                      );
-                      if (_isDeleted) {
-                        return;
-                      }
-                      recordLocalDataMutation(container);
-                    },
+                    onEdit: () => _handleEdit(entry),
                   ),
                 ],
               ),

@@ -157,7 +157,7 @@ void main() {
                 initialDeltaJson: '{invalid json',
                 initialPlainText: 'Fallback note',
                 lastEditedMs: null,
-                onSave: (deltaJson, plainText) async {},
+                onEdit: () {},
               ),
             ),
           ),
@@ -167,6 +167,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      expect(editor.controller.readOnly, isTrue);
       expect(editor.controller.document.toPlainText().trimRight(), 'Fallback note');
 
       // Also verify non-List JSON and empty List degrade safely.
@@ -179,7 +180,7 @@ void main() {
                 initialDeltaJson: '{"ops":[{"insert":"bad"}]}',
                 initialPlainText: 'Map fallback',
                 lastEditedMs: null,
-                onSave: (deltaJson, plainText) async {},
+                onEdit: () {},
               ),
             ),
           ),
@@ -203,7 +204,7 @@ void main() {
                 initialDeltaJson: '[]',
                 initialPlainText: 'Empty list fallback',
                 lastEditedMs: null,
-                onSave: (deltaJson, plainText) async {},
+                onEdit: () {},
               ),
             ),
           ),
@@ -222,17 +223,25 @@ void main() {
     });
 
     testWidgets(
-      'my_notes_card_toolbar_contains_only_5_basic_formatting_controls',
+      'my_notes_card_renders_read_only_without_toolbar_or_save_button',
       (tester) async {
+        var editCalls = 0;
+
         await tester.pumpWidget(
           _wrapWithApp(
             Scaffold(
               body: SingleChildScrollView(
                 child: MyNotesCard(
-                  initialDeltaJson: null,
-                  initialPlainText: null,
+                  initialDeltaJson: jsonEncode(<Map<String, Object?>>[
+                    <String, Object?>{
+                      'insert': 'Unforgettable ending',
+                      'attributes': <String, Object?>{'bold': true},
+                    },
+                    <String, Object?>{'insert': '\n'},
+                  ]),
+                  initialPlainText: 'Unforgettable ending',
                   lastEditedMs: null,
-                  onSave: (deltaJson, plainText) async {},
+                  onEdit: () => editCalls++,
                 ),
               ),
             ),
@@ -240,60 +249,26 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final toolbar = tester.widget<QuillSimpleToolbar>(
-          find.byType(QuillSimpleToolbar),
-        );
-        expect(toolbar.config.multiRowsDisplay, isFalse);
-        expect(toolbar.config.showDividers, isFalse);
-        expect(toolbar.config.embedButtons, isNull);
-        expect(toolbar.config.customButtons, isEmpty);
-
-        final toggleButtons = tester
-            .widgetList<QuillToolbarToggleStyleButton>(
-              find.byType(QuillToolbarToggleStyleButton),
-            )
-            .toList();
-        expect(toggleButtons, hasLength(5));
-        final attrs = toggleButtons
-            .map((btn) => '${btn.attribute.key}:${btn.attribute.value}')
-            .toSet();
+        expect(find.byType(QuillSimpleToolbar), findsNothing);
+        expect(find.byKey(const Key('notes_save_button')), findsNothing);
+        final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+        expect(editor.controller.readOnly, isTrue);
+        expect(editor.config.showCursor, isFalse);
         expect(
-          attrs,
-          <String>{
-            '${Attribute.bold.key}:${Attribute.bold.value}',
-            '${Attribute.italic.key}:${Attribute.italic.value}',
-            '${Attribute.underline.key}:${Attribute.underline.value}',
-            '${Attribute.ul.key}:${Attribute.ul.value}',
-            '${Attribute.ol.key}:${Attribute.ol.value}',
-          },
+          editor.controller.document.toPlainText().trimRight(),
+          'Unforgettable ending',
         );
 
-        expect(find.byType(QuillToolbarLinkStyleButton), findsNothing);
-        expect(find.byType(QuillToolbarLinkStyleButton2), findsNothing);
-        expect(find.byType(QuillToolbarColorButton), findsNothing);
-        expect(find.byType(QuillToolbarClearFormatButton), findsNothing);
-        expect(
-          find.byType(QuillToolbarSelectHeaderStyleDropdownButton),
-          findsNothing,
-        );
-        expect(find.byType(QuillToolbarSelectHeaderStyleButtons), findsNothing);
-        expect(find.byType(QuillToolbarHistoryButton), findsNothing);
-        expect(find.byType(QuillToolbarIndentButton), findsNothing);
-        expect(find.byType(QuillToolbarToggleCheckListButton), findsNothing);
-        expect(find.byType(QuillToolbarSearchButton), findsNothing);
-        // ignore: experimental_member_use
-        expect(find.byType(QuillToolbarClipboardButton), findsNothing);
-        expect(find.byType(QuillToolbarFontFamilyButton), findsNothing);
-        expect(find.byType(QuillToolbarFontSizeButton), findsNothing);
-        expect(find.byType(QuillToolbarSelectAlignmentButton), findsNothing);
-        expect(find.byType(QuillToolbarCustomButton), findsNothing);
+        await tester.tap(find.byKey(const Key('notes_edit_button')));
+        await tester.pump();
+        expect(editCalls, 1);
       },
     );
 
     testWidgets(
-      'my_notes_card_triggers_save_on_explicit_button_and_2s_debounce',
+      'my_notes_card_shows_empty_placeholder_and_edit_button_when_empty',
       (tester) async {
-        final saves = <(String, String)>[];
+        var editCalls = 0;
 
         await tester.pumpWidget(
           _wrapWithApp(
@@ -301,11 +276,9 @@ void main() {
               body: SingleChildScrollView(
                 child: MyNotesCard(
                   initialDeltaJson: null,
-                  initialPlainText: null,
+                  initialPlainText: '   \n',
                   lastEditedMs: null,
-                  onSave: (deltaJson, plainText) async {
-                    saves.add((deltaJson, plainText));
-                  },
+                  onEdit: () => editCalls++,
                 ),
               ),
             ),
@@ -313,45 +286,85 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
-        editor.controller.document.insert(0, 'Opening scene');
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(saves, isEmpty);
+        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.byType(QuillEditor), findsNothing);
+        expect(find.byType(QuillSimpleToolbar), findsNothing);
+        expect(find.byKey(const Key('notes_save_button')), findsNothing);
 
-        // Explicit Save cancels debounce and saves immediately.
-        await tester.tap(find.byKey(const Key('notes_save_button')));
-        await tester.pumpAndSettle();
-        expect(saves, hasLength(1));
-        expect(saves[0].$2, 'Opening scene');
-        final decoded = jsonDecode(saves[0].$1);
-        expect(decoded, isA<List<dynamic>>());
-        expect(
-          jsonEncode(decoded),
-          contains('Opening scene'),
-        );
-
-        // Wait past 2s to ensure cancelled debounce doesn't trigger a duplicate save.
-        await tester.pump(const Duration(seconds: 3));
-        expect(saves, hasLength(1));
-
-        // Edit again and verify 2s debounce triggers auto-save.
-        editor.controller.document.insert(13, ' was haunting');
-        await tester.pump(const Duration(milliseconds: 1900));
-        expect(saves, hasLength(1));
-        await tester.pump(const Duration(milliseconds: 200));
-        await tester.pumpAndSettle();
-        expect(saves, hasLength(2));
-        expect(saves[1].$2, 'Opening scene was haunting');
-
-        // Edit again and dispose -> flushes dirty note immediately.
-        editor.controller.document.insert(26, '!');
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(saves, hasLength(2));
-
-        await tester.pumpWidget(_wrapWithApp(const SizedBox.shrink()));
+        await tester.tap(find.byKey(const Key('notes_edit_button')));
         await tester.pump();
-        expect(saves, hasLength(3));
-        expect(saves[2].$2, 'Opening scene was haunting!');
+        expect(editCalls, 1);
+      },
+    );
+
+    testWidgets(
+      'my_notes_card_updates_content_when_entry_notes_change',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: MyNotesCard(
+                  key: const ValueKey<String>('my_notes_sync'),
+                  initialDeltaJson: null,
+                  initialPlainText: null,
+                  lastEditedMs: null,
+                  onEdit: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Belum ada catatan'), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: MyNotesCard(
+                  key: const ValueKey<String>('my_notes_sync'),
+                  initialDeltaJson: jsonEncode(<Map<String, Object?>>[
+                    <String, Object?>{'insert': 'Updated note\n'},
+                  ]),
+                  initialPlainText: 'Updated note',
+                  lastEditedMs: DateTime(2026, 12, 25, 14, 30)
+                      .millisecondsSinceEpoch,
+                  onEdit: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Belum ada catatan'), findsNothing);
+        final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+        expect(
+          editor.controller.document.toPlainText().trimRight(),
+          'Updated note',
+        );
+        expect(find.text('Terakhir diubah: 25/12/2026 14:30'), findsOneWidget);
+
+        // Clearing notes returns to the empty placeholder.
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: MyNotesCard(
+                  key: const ValueKey<String>('my_notes_sync'),
+                  initialDeltaJson: null,
+                  initialPlainText: null,
+                  lastEditedMs: null,
+                  onEdit: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.byType(QuillEditor), findsNothing);
       },
     );
 
@@ -372,7 +385,7 @@ void main() {
                   initialDeltaJson: null,
                   initialPlainText: null,
                   lastEditedMs: DateTime(2026, 12, 21, 23, 46).millisecondsSinceEpoch,
-                  onSave: (deltaJson, plainText) async {},
+                  onEdit: () {},
                 ),
               ),
             ),
@@ -382,20 +395,10 @@ void main() {
 
         final titleFinder = find.text('My Notes');
         final statusFinder = find.text('Terakhir diubah: 21/12/2026 23:46');
+        final editButtonFinder = find.byKey(const Key('notes_edit_button'));
         expect(titleFinder, findsOneWidget);
         expect(statusFinder, findsOneWidget);
-
-        // Title is plain Text (not wrapped in Expanded inside MyNotesCard).
-        expect(
-          find.descendant(
-            of: find.byType(MyNotesCard),
-            matching: find.ancestor(
-              of: titleFinder,
-              matching: find.byType(Expanded),
-            ),
-          ),
-          findsNothing,
-        );
+        expect(editButtonFinder, findsOneWidget);
 
         // Status label sits directly inside Expanded and uses right alignment.
         final statusWidget = tester.widget<Text>(statusFinder);
@@ -413,17 +416,15 @@ void main() {
           findsOneWidget,
         );
 
-        // Status label uses all remaining header width rather than a 50/50 split.
         final headerRow = find
             .ancestor(of: titleFinder, matching: find.byType(Row))
             .first;
         final rowWidth = tester.getSize(headerRow).width;
         final titleWidth = tester.getSize(titleFinder).width;
         final statusWidth = tester.getSize(statusFinder).width;
-        const iconAndGaps = 20.0 + 6.0 + 8.0;
-        final remainingWidth = rowWidth - iconAndGaps - titleWidth;
-        expect(statusWidth, closeTo(remainingWidth, 0.5));
-        expect(statusWidth, greaterThan((rowWidth - iconAndGaps) * 0.5));
+        final editWidth = tester.getSize(editButtonFinder).width;
+        expect(statusWidth, lessThan(rowWidth - titleWidth - editWidth));
+        expect(statusWidth, greaterThan(0));
       },
     );
   });
@@ -630,29 +631,24 @@ void main() {
         expect(fetched?.userRating, isNull);
         expect(find.text('Belum dirating'), findsOneWidget);
 
-        // Edit notes and save; editor retains text across dataVersionProvider bump.
+        // Notes are read-only in DetailScreen; Edit button opens edit flow.
+        expect(find.byType(QuillSimpleToolbar), findsNothing);
+        expect(find.byKey(const Key('notes_save_button')), findsNothing);
         final editorFinder = find.byType(QuillEditor);
         await tester.ensureVisible(editorFinder);
         final editor = tester.widget<QuillEditor>(editorFinder);
+        expect(editor.controller.readOnly, isTrue);
         expect(
           editor.controller.document.toPlainText().trimRight(),
           'Sound design was immense',
         );
-        editor.controller.document.insert(24, ' in IMAX');
-        await tester.pump();
 
-        final saveBtn = find.byKey(const Key('notes_save_button'));
-        await tester.ensureVisible(saveBtn);
-        await tester.tap(saveBtn);
-        await waitForAsync(tester);
-
-        fetched = await tester.runAsync<MediaEntry?>(
-          () => mediaRepo.getById('d1'),
-        );
-        expect(fetched?.notesPlainText, 'Sound design was immense in IMAX');
-        expect(fetched?.notesDeltaJson, contains('Sound design was immense in IMAX'));
-        final editorAfterSave = tester.widget<QuillEditor>(editorFinder);
-        expect(identical(editorAfterSave.controller, editor.controller), isTrue);
+        final notesEditBtn = find.byKey(const Key('notes_edit_button'));
+        await tester.ensureVisible(notesEditBtn);
+        await tester.tap(notesEditBtn);
+        await tester.pumpAndSettle();
+        expect(editedEntry?.id, 'd1');
+        editedEntry = null;
 
         // More menu -> Edit invokes onEditEntry.
         final moreMenu = find.byKey(const Key('detail_more_menu'));
@@ -698,7 +694,7 @@ void main() {
     );
 
     testWidgets(
-      'home_screen_card_tap_navigates_to_detail_screen_and_flushes_dirty_notes',
+      'home_screen_card_tap_navigates_to_detail_screen_with_readonly_notes',
       (tester) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(400, 900);
@@ -737,25 +733,21 @@ void main() {
 
         expect(find.byType(DetailScreen), findsOneWidget);
         expect(find.text('My Notes'), findsOneWidget);
-
-        // Edit notes without tapping Save, then navigate back -> flushes to SQLite.
-        final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
-        editor.controller.document.insert(0, 'Waffle party mystery');
-        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.byType(QuillSimpleToolbar), findsNothing);
+        expect(find.byKey(const Key('notes_save_button')), findsNothing);
 
         await tester.tap(find.byKey(const Key('detail_back_button')));
         await waitForAsync(tester);
 
         expect(find.byType(DetailScreen), findsNothing);
         expect(find.byType(HomeScreen), findsOneWidget);
-        final saved = await tester.runAsync(() => mediaRepo.getById('nav1'));
-        expect(saved?.notesPlainText, 'Waffle party mystery');
         expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'detail_screen_delete_with_dirty_notes_skips_flush_and_empty_flash',
+      'detail_screen_delete_skips_empty_flash',
       (tester) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(400, 900);
@@ -813,11 +805,6 @@ void main() {
         await tester.tap(find.byKey(const Key('push_detail_dirty')));
         await waitForAsync(tester);
         expect(find.text('Past Lives'), findsOneWidget);
-
-        // Make notes dirty without saving or waiting for the 2s debounce.
-        final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
-        editor.controller.document.insert(0, 'Unsaved before delete');
-        await tester.pump(const Duration(milliseconds: 100));
 
         // Open more menu -> Delete -> Confirm.
         final moreMenu = find.byKey(const Key('detail_more_menu'));

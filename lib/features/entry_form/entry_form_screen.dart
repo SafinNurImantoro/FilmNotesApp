@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,11 +9,13 @@ import 'package:uuid/uuid.dart';
 import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/notes_document_helper.dart';
 import '../../data/db/models/media_entry.dart';
 import '../../data/storage/poster_storage_service.dart';
 import '../../data/tmdb/tmdb_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../detail/widgets/rating_picker_sheet.dart';
+import 'widgets/notes_editor_field.dart';
 
 class EntryFormScreen extends ConsumerStatefulWidget {
   const EntryFormScreen({
@@ -38,6 +41,11 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   late final TextEditingController _runtimeController;
   late final TextEditingController _synopsisController;
   late final TextEditingController _newTagController;
+  late final QuillController _notesController;
+  late final FocusNode _notesFocusNode;
+  late final ScrollController _notesScrollController;
+  late final String? _initialNotesDeltaJson;
+  late final String? _initialNotesPlainText;
 
   late MediaType _mediaType;
   late WatchStatus _watchStatus;
@@ -108,6 +116,18 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     }
 
     _newTagController = TextEditingController();
+    _notesFocusNode = FocusNode();
+    _notesScrollController = ScrollController();
+    _notesController = QuillController(
+      document: buildQuillDocument(
+        existing?.notesDeltaJson,
+        existing?.notesPlainText,
+      ),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    final initialNotes = serializeQuillDocument(_notesController.document);
+    _initialNotesDeltaJson = initialNotes.deltaJson;
+    _initialNotesPlainText = initialNotes.plainText;
     _loadExistingTags();
   }
 
@@ -118,6 +138,9 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     _runtimeController.dispose();
     _synopsisController.dispose();
     _newTagController.dispose();
+    _notesController.dispose();
+    _notesFocusNode.dispose();
+    _notesScrollController.dispose();
     super.dispose();
   }
 
@@ -249,10 +272,15 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
 
     // Snapshot form state before any async gap so in-flight edits cannot
     // corrupt or blank out the submitted entry.
+    FocusManager.instance.primaryFocus?.unfocus();
     final snapTitle = _titleController.text.trim();
     final snapYear = _parseOptionalInt(_yearController.text);
     final snapRuntime = _parseOptionalInt(_runtimeController.text);
     final snapSynopsis = _synopsisController.text.trim();
+    final snapNotes = serializeQuillDocument(_notesController.document);
+    final snapNotesChanged =
+        snapNotes.deltaJson != _initialNotesDeltaJson ||
+        snapNotes.plainText != _initialNotesPlainText;
     final snapMediaType = _mediaType;
     final snapWatchStatus = _watchStatus;
     final snapUserRating = _userRating;
@@ -437,9 +465,17 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
           watchStatus: snapWatchStatus,
           isFavorite: _isEdit ? latest!.isFavorite : false,
           watchedDate: snapWatchedDateIso,
-          notesDeltaJson: _isEdit ? latest!.notesDeltaJson : null,
-          notesPlainText: _isEdit ? latest!.notesPlainText : null,
-          notesUpdatedAt: _isEdit ? latest!.notesUpdatedAt : null,
+          notesDeltaJson: _isEdit
+              ? (snapNotesChanged ? snapNotes.deltaJson : latest!.notesDeltaJson)
+              : snapNotes.deltaJson,
+          notesPlainText: _isEdit
+              ? (snapNotesChanged ? snapNotes.plainText : latest!.notesPlainText)
+              : snapNotes.plainText,
+          notesUpdatedAt: _isEdit
+              ? (snapNotesChanged
+                  ? (snapNotes.plainText != null ? nowMs : null)
+                  : latest!.notesUpdatedAt)
+              : (snapNotes.plainText != null ? nowMs : null),
           createdAt: _isEdit ? latest!.createdAt : nowMs,
           updatedAt: nowMs,
         );
@@ -964,6 +1000,15 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                     labelText: l10n.entryFieldSynopsis,
                     alignLabelWithHint: true,
                   ),
+                ),
+                const SizedBox(height: 18),
+                _SectionLabel(l10n.notesTitle),
+                const SizedBox(height: 8),
+                NotesEditorField(
+                  controller: _notesController,
+                  focusNode: _notesFocusNode,
+                  scrollController: _notesScrollController,
+                  enabled: !_isSaving,
                 ),
               ],
             ),
