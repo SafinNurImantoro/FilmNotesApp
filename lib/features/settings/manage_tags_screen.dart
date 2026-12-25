@@ -9,7 +9,9 @@ import '../../l10n/app_localizations.dart';
 import '../home/home_providers.dart';
 
 class ManageTagsScreen extends ConsumerWidget {
-  const ManageTagsScreen({super.key});
+  const ManageTagsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,23 +22,27 @@ class ManageTagsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: !embedded,
         title: Text(
-          l10n.settingsManageTags,
+          embedded ? l10n.navTags : l10n.settingsManageTags,
           style: TextStyle(
             fontWeight: FontWeight.w700,
             color: colors.textPrimary,
           ),
         ),
         actions: <Widget>[
-          IconButton(
-            tooltip: l10n.entryAddTag,
-            icon: const Icon(Icons.add_rounded),
-            onPressed: tagsAsync.isLoading || tagsAsync.hasError
-                ? null
-                : () {
-                    final existingTags = tagsAsync.value ?? const <Tag>[];
-                    _showTagNameDialog(context, existingTags: existingTags);
-                  },
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              tooltip: l10n.entryAddTag,
+              icon: Icon(Icons.add_rounded, color: colors.textPrimary),
+              onPressed: tagsAsync.isLoading || tagsAsync.hasError
+                  ? null
+                  : () {
+                      final existingTags = tagsAsync.value ?? const <Tag>[];
+                      _showTagNameDialog(context, existingTags: existingTags);
+                    },
+            ),
           ),
         ],
       ),
@@ -84,7 +90,7 @@ class ManageTagsScreen extends ConsumerWidget {
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, embedded ? 44 : 24),
               itemCount: tags.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {

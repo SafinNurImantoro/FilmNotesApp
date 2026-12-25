@@ -141,6 +141,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Google Drive Backup'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName ==
+                'assets/images/mascots/lumi_clapperboard.png',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Not connected'), findsOneWidget);
     expect(find.text('Auto-Backup'), findsOneWidget);
     expect(find.text('Wi-Fi Only'), findsOneWidget);
@@ -534,6 +545,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Could not save tag. Please try again.'), findsOneWidget);
     expect(find.text('A tag with this name already exists.'), findsNothing);
+  });
+
+  testWidgets('manage_tags_embedded_hides_back_button_and_shows_tags_title',
+      (tester) async {
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+
+    await tester.pumpWidget(
+      wrapHome(const ManageTagsScreen(embedded: true), harness.overrides),
+    );
+    await waitForTags(tester);
+
+    expect(find.text('Tags'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+  });
+
+  testWidgets('settings_and_tags_render_without_overflow_at_360dp_and_2x_scale',
+      (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: harness.overrides,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('id'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!,
+          ),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: harness.overrides,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('id'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!,
+          ),
+          home: const ManageTagsScreen(embedded: true),
+        ),
+      ),
+    );
+    await waitForTags(tester);
+    expect(tester.takeException(), isNull);
   });
 }
 

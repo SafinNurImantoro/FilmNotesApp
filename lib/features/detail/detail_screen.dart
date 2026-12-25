@@ -276,437 +276,351 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     );
     final heroBackgroundFile = rawBackdropFile ?? posterFile;
     final errorColor = Theme.of(context).colorScheme.error;
-
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            RepaintBoundary(
-              child: _HeroHeader(
-                entry: entry,
-                backgroundFile: heroBackgroundFile,
-                posterFile: posterFile,
-                errorColor: errorColor,
-                l10n: l10n,
-                onBack: () => Navigator.of(context).maybePop(),
-                onToggleFavorite: () => _toggleFavorite(entry),
-                onEdit: () => _handleEdit(entry),
-                onDelete: () => _confirmAndDelete(entry),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    _buildMetadataLine(l10n, entry),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      _ActionPill(
-                        key: const Key('detail_rating_pill'),
-                        onTap: () => _pickRating(entry),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.star_rounded,
-                              size: 17,
-                              color: colors.ratingStar,
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                entry.userRating != null
-                                    ? '${entry.userRating!.toStringAsFixed(1)} / 10'
-                                    : l10n.detailNotRated,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: entry.userRating != null
-                                      ? colors.ratingStar
-                                      : colors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (entry.tmdbRating != null)
-                        Container(
-                          key: const Key('detail_tmdb_badge'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: Text(
-                            'TMDB ${entry.tmdbRating!.toStringAsFixed(1)}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      _ActionPill(
-                        key: const Key('detail_status_pill'),
-                        backgroundColor: colors.highlightContainer,
-                        borderColor: colors.primary.withValues(alpha: 0.45),
-                        onTap: () => _showStatusSheet(entry),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Flexible(
-                              child: Text(
-                                _statusLabel(l10n, entry.watchStatus),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: colors.textPrimary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (entry.synopsis != null &&
-                      entry.synopsis!.trim().isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 18),
-                    _ExpandableSynopsis(
-                      text: entry.synopsis!.trim(),
-                      expanded: _synopsisExpanded,
-                      readMoreLabel: l10n.detailReadMore,
-                      showLessLabel: l10n.detailShowLess,
-                      onToggle: () {
-                        setState(() {
-                          _synopsisExpanded = !_synopsisExpanded;
-                        });
-                      },
-                    ),
-                  ],
-                  if (entry.tags.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        for (final tag in entry.tags)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.elevatedSurface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: colors.border),
-                            ),
-                            child: Text(
-                              tag.name,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  MyNotesCard(
-                    key: ValueKey<String>('my_notes_${entry.id}'),
-                    initialDeltaJson: entry.notesDeltaJson,
-                    initialPlainText: entry.notesPlainText,
-                    lastEditedMs: entry.notesUpdatedAt,
-                    onEdit: () => _handleEdit(entry),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroHeader extends StatelessWidget {
-  const _HeroHeader({
-    required this.entry,
-    required this.backgroundFile,
-    required this.posterFile,
-    required this.errorColor,
-    required this.l10n,
-    required this.onBack,
-    required this.onToggleFavorite,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final MediaEntry entry;
-  final File? backgroundFile;
-  final File? posterFile;
-  final Color errorColor;
-  final AppLocalizations l10n;
-  final VoidCallback onBack;
-  final VoidCallback onToggleFavorite;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.scenemaColors;
-    final topPadding = MediaQuery.paddingOf(context).top;
+    final (statusBg, statusFg) = _statusColors(colors, entry.watchStatus);
     final showOriginalTitle =
         entry.originalTitle != null &&
         entry.originalTitle!.trim().isNotEmpty &&
         entry.originalTitle!.trim() != entry.title.trim();
+    final topPadding = MediaQuery.paddingOf(context).top;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: topPadding + 236),
-      child: Stack(
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
         children: <Widget>[
-          Positioned.fill(
-            child: backgroundFile != null
-                ? ClipRect(
-                    child: ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Image.file(
-                        backgroundFile!,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                        cacheWidth: AppImageCache.detailBackdropBlurWidth,
-                        gaplessPlayback: true,
-                        filterQuality: FilterQuality.low,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _HeroGradientFallback(),
-                      ),
-                    ),
-                  )
-                : const _HeroGradientFallback(),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    colors.background.withValues(alpha: 0.45),
-                    colors.background.withValues(alpha: 0.72),
-                    colors.background,
-                  ],
-                  stops: const <double>[0.0, 0.55, 1.0],
-                ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topPadding + 240,
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: _AmbientTopWash(backgroundFile: heroBackgroundFile),
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(0, topPadding + 8, 0, 8),
+          SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 32),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Padding(
+                Row(
                   key: const Key('detail_hero_actions'),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: <Widget>[
-                      _CircleIconButton(
-                        key: const Key('detail_back_button'),
-                        icon: Icons.arrow_back_rounded,
-                        tooltip:
-                            MaterialLocalizations.of(context).backButtonTooltip,
-                        onPressed: onBack,
+                  children: <Widget>[
+                    _CircleIconButton(
+                      key: const Key('detail_back_button'),
+                      icon: Icons.arrow_back_rounded,
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const Spacer(),
+                    _CircleIconButton(
+                      key: const Key('detail_favorite_button'),
+                      icon: entry.isFavorite
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      iconColor: entry.isFavorite
+                          ? colors.primary
+                          : colors.textPrimary,
+                      tooltip: entry.isFavorite
+                          ? l10n.actionUnfavorite
+                          : l10n.actionFavorite,
+                      onPressed: () => _toggleFavorite(entry),
+                    ),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<_DetailMenuAction>(
+                      key: const Key('detail_more_menu'),
+                      tooltip:
+                          MaterialLocalizations.of(context).showMenuTooltip,
+                      color: colors.elevatedSurface,
+                      surfaceTintColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: colors.border),
                       ),
-                      const Spacer(),
-                      _CircleIconButton(
-                        key: const Key('detail_favorite_button'),
-                        icon: entry.isFavorite
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        iconColor: entry.isFavorite
-                            ? colors.primary
-                            : colors.textPrimary,
-                        tooltip: entry.isFavorite
-                            ? l10n.actionUnfavorite
-                            : l10n.actionFavorite,
-                        onPressed: onToggleFavorite,
-                      ),
-                      const SizedBox(width: 8),
-                      PopupMenuButton<_DetailMenuAction>(
-                        key: const Key('detail_more_menu'),
-                        tooltip:
-                            MaterialLocalizations.of(context).showMenuTooltip,
-                        color: colors.elevatedSurface,
-                        surfaceTintColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: colors.border),
-                        ),
-                        onSelected: (action) {
-                          switch (action) {
-                            case _DetailMenuAction.edit:
-                              onEdit();
-                            case _DetailMenuAction.delete:
-                              onDelete();
-                          }
-                        },
-                        itemBuilder: (context) =>
-                            <PopupMenuEntry<_DetailMenuAction>>[
-                              PopupMenuItem<_DetailMenuAction>(
-                                value: _DetailMenuAction.edit,
-                                child: Row(
-                                  children: <Widget>[
-                                    const Icon(Icons.edit_outlined, size: 18),
-                                    const SizedBox(width: 10),
-                                    Text(l10n.actionEdit),
-                                  ],
-                                ),
+                      onSelected: (action) {
+                        switch (action) {
+                          case _DetailMenuAction.edit:
+                            _handleEdit(entry);
+                          case _DetailMenuAction.delete:
+                            _confirmAndDelete(entry);
+                        }
+                      },
+                      itemBuilder: (context) =>
+                          <PopupMenuEntry<_DetailMenuAction>>[
+                            PopupMenuItem<_DetailMenuAction>(
+                              value: _DetailMenuAction.edit,
+                              child: Row(
+                                children: <Widget>[
+                                  const Icon(Icons.edit_outlined, size: 18),
+                                  const SizedBox(width: 10),
+                                  Text(l10n.actionEdit),
+                                ],
                               ),
-                              PopupMenuItem<_DetailMenuAction>(
-                                value: _DetailMenuAction.delete,
-                                child: Row(
-                                  children: <Widget>[
-                                    Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 18,
-                                      color: errorColor,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      l10n.actionDelete,
-                                      style: TextStyle(color: errorColor),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: colors.background.withValues(alpha: 0.72),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colors.border.withValues(alpha: 0.85),
                             ),
-                          ),
-                          child: Icon(
-                            Icons.more_vert_rounded,
-                            size: 20,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      Container(
-                        width: 108,
-                        height: 162,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colors.border),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color: colors.background.withValues(
-                                alpha: 0.65,
+                            PopupMenuItem<_DetailMenuAction>(
+                              value: _DetailMenuAction.delete,
+                              child: Row(
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                    color: errorColor,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    l10n.actionDelete,
+                                    style: TextStyle(color: errorColor),
+                                  ),
+                                ],
                               ),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
                             ),
                           ],
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: colors.surface.withValues(alpha: 0.92),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.border),
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: posterFile != null
-                            ? Image.file(
-                                posterFile!,
-                                fit: BoxFit.cover,
-                                cacheWidth: AppImageCache.posterCardWidth,
-                                gaplessPlayback: true,
-                                filterQuality: FilterQuality.low,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const _PosterPlaceholder(),
-                              )
-                            : const _PosterPlaceholder(),
+                        child: Icon(
+                          Icons.more_vert_rounded,
+                          size: 20,
+                          color: colors.textPrimary,
+                        ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                entry.title,
-                                key: const Key('detail_hero_title'),
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                              if (showOriginalTitle) ...<Widget>[
-                                const SizedBox(height: 4),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: SizedBox(
+                              width: 96,
+                              height: 144,
+                              child: posterFile != null
+                                  ? Image.file(
+                                      posterFile,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: AppImageCache.posterCardWidth,
+                                      gaplessPlayback: true,
+                                      filterQuality: FilterQuality.low,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              const _PosterPlaceholder(),
+                                    )
+                                  : const _PosterPlaceholder(),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
                                 Text(
-                                  entry.originalTitle!.trim(),
-                                  maxLines: 2,
+                                  entry.title,
+                                  key: const Key('detail_hero_title'),
+                                  maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                if (showOriginalTitle) ...<Widget>[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    entry.originalTitle!.trim(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                Text(
+                                  _buildMetadataLine(l10n, entry),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     color: colors.textSecondary,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
-                            ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          _ActionPill(
+                            key: const Key('detail_rating_pill'),
+                            backgroundColor: entry.userRating != null
+                                ? colors.ratingPillBg
+                                : colors.elevatedSurface,
+                            borderColor: entry.userRating != null
+                                ? colors.ratingPillBg
+                                : colors.border,
+                            onTap: () => _pickRating(entry),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 16,
+                                  color: entry.userRating != null
+                                      ? colors.ratingPillFg
+                                      : colors.textSecondary,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    entry.userRating != null
+                                        ? '${entry.userRating!.toStringAsFixed(1)} / 10'
+                                        : l10n.detailNotRated,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: entry.userRating != null
+                                          ? colors.ratingPillFg
+                                          : colors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (entry.tmdbRating != null)
+                            Container(
+                              key: const Key('detail_tmdb_badge'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.elevatedSurface,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: colors.border),
+                              ),
+                              child: Text(
+                                'TMDB ${entry.tmdbRating!.toStringAsFixed(1)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          _ActionPill(
+                            key: const Key('detail_status_pill'),
+                            backgroundColor: statusBg,
+                            borderColor: Colors.transparent,
+                            onTap: () => _showStatusSheet(entry),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    _statusLabel(l10n, entry.watchStatus),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: statusFg,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: statusFg,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (entry.synopsis != null &&
+                          entry.synopsis!.trim().isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 16),
+                        _ExpandableSynopsis(
+                          text: entry.synopsis!.trim(),
+                          expanded: _synopsisExpanded,
+                          readMoreLabel: l10n.detailReadMore,
+                          showLessLabel: l10n.detailShowLess,
+                          onToggle: () {
+                            setState(() {
+                              _synopsisExpanded = !_synopsisExpanded;
+                            });
+                          },
+                        ),
+                      ],
+                      if (entry.tags.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            for (final tag in entry.tags)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.highlightContainer.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: Text(
+                                  tag.name,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
+                ),
+                const SizedBox(height: 16),
+                MyNotesCard(
+                  key: ValueKey<String>('my_notes_${entry.id}'),
+                  initialDeltaJson: entry.notesDeltaJson,
+                  initialPlainText: entry.notesPlainText,
+                  lastEditedMs: entry.notesUpdatedAt,
+                  onEdit: () => _handleEdit(entry),
                 ),
               ],
             ),
@@ -715,26 +629,73 @@ class _HeroHeader extends StatelessWidget {
       ),
     );
   }
+
+  static (Color bg, Color fg) _statusColors(
+    ScenemaColors colors,
+    WatchStatus status,
+  ) {
+    return switch (status) {
+      WatchStatus.watched => (colors.statusWatchedBg, colors.statusWatchedFg),
+      WatchStatus.watching => (
+          colors.statusWatchingBg,
+          colors.statusWatchingFg,
+        ),
+      WatchStatus.wantToWatch => (
+          colors.statusWantToWatchBg,
+          colors.statusWantToWatchFg,
+        ),
+      WatchStatus.upcoming => (
+          colors.statusUpcomingBg,
+          colors.statusUpcomingFg,
+        ),
+    };
+  }
 }
 
-class _HeroGradientFallback extends StatelessWidget {
-  const _HeroGradientFallback();
+class _AmbientTopWash extends StatelessWidget {
+  const _AmbientTopWash({required this.backgroundFile});
+
+  final File? backgroundFile;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.scenemaColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            colors.primary.withValues(alpha: 0.24),
-            colors.elevatedSurface,
-            colors.background,
-          ],
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (backgroundFile != null)
+          Opacity(
+            opacity: 0.22,
+            child: ClipRect(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Image.file(
+                  backgroundFile!,
+                  fit: BoxFit.cover,
+                  cacheWidth: AppImageCache.detailBackdropBlurWidth,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.low,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[
+                colors.highlightContainer.withValues(alpha: 0.65),
+                colors.background.withValues(alpha: 0.85),
+                colors.background,
+              ],
+              stops: const <double>[0.0, 0.55, 1.0],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -776,15 +737,13 @@ class _CircleIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.scenemaColors;
     return Material(
-      color: colors.background.withValues(alpha: 0.72),
-      shape: CircleBorder(
-        side: BorderSide(color: colors.border.withValues(alpha: 0.85)),
-      ),
+      color: colors.surface.withValues(alpha: 0.92),
+      shape: CircleBorder(side: BorderSide(color: colors.border)),
       clipBehavior: Clip.antiAlias,
       child: IconButton(
         tooltip: tooltip,
         onPressed: onPressed,
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         padding: EdgeInsets.zero,
         icon: Icon(icon, size: 20, color: iconColor ?? colors.textPrimary),
       ),

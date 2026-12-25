@@ -46,6 +46,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navTags => 'Tags';
 
   @override
+  String get homeSubtitle => 'Watch. Write. Remember.';
+
+  @override
+  String get homeFilterSortTitle => 'Filter & Sort';
+
+  @override
   String get searchHint => 'Search titles or reviews...';
 
   @override

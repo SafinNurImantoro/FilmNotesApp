@@ -177,14 +177,23 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Tambah Tontonan'), findsOneWidget);
+    expect(find.byKey(const Key('home_filter_sort_button')), findsOneWidget);
+    expect(find.byKey(const Key('home_add_button')), findsNothing);
+    // Header Lumi avatar + empty state Lumi clapperboard.
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName ==
+                'assets/images/mascots/lumi_clapperboard.png',
+      ),
+      findsNWidgets(2),
+    );
 
     await tester.tap(find.text('Tambah Tontonan'));
     await tester.pump();
     expect(addCalls, 1);
-
-    await tester.tap(find.byKey(const Key('home_add_button')));
-    await tester.pump();
-    expect(addCalls, 2);
   });
 
   testWidgets(
@@ -243,7 +252,9 @@ void main() {
       // Select Film + Favorit independently.
       await tester.tap(find.text('Film'));
       await waitForAsync(tester);
-      await tester.tap(find.text('Favorit'));
+      final favoritePill = find.text('Favorit');
+      await tester.ensureVisible(favoritePill);
+      await tester.tap(favoritePill);
       await waitForAsync(tester);
 
       expect(find.text('Mad Max'), findsOneWidget);
@@ -279,7 +290,7 @@ void main() {
       );
       expect(container.read(entryFilterProvider).tagId, sciFiTag.id);
 
-      // Verify active tag pill styling matches theme primary.
+      // Verify active tag pill styling matches theme primary without heavy glow.
       final activeContainer = tester.widget<AnimatedContainer>(
         find
             .descendant(
@@ -290,7 +301,6 @@ void main() {
       );
       final decoration = activeContainer.decoration! as BoxDecoration;
       expect(decoration.color, ScenemaColors.dark().primary);
-      expect(decoration.boxShadow, isNotEmpty);
 
       // Clear active tag with × chip -> Mad Max & Arrival both return.
       final clearTagChip = find.byKey(const Key('home_tag_clear'));
@@ -438,25 +448,20 @@ void main() {
 
     await pumpHomeScreen(tester);
 
-    // Every PosterCard shows its watch status badge.
-    expect(
-      find.byKey(const ValueKey<String>('poster_status_badge_st-alpha')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('poster_status_badge_st-gamma')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('poster_status_badge_st-beta')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('poster_status_badge_st-up')),
-      findsOneWidget,
-    );
+    // Every PosterCard shows its 24dp micro icon-only watch status badge.
+    for (final id in <String>['st-alpha', 'st-gamma', 'st-beta', 'st-up']) {
+      final badgeFinder = find.byKey(ValueKey<String>('poster_status_badge_$id'));
+      expect(badgeFinder, findsOneWidget);
+      final badgeSize = tester.getSize(badgeFinder);
+      expect(badgeSize.width, 24);
+      expect(badgeSize.height, 24);
+      expect(
+        find.descendant(of: badgeFinder, matching: find.byType(Text)),
+        findsNothing,
+      );
+    }
 
-    // Quick Upcoming pill toggles Upcoming filter and syncs with Status dropdown.
+    // Quick Upcoming pill sits inside soft filter container and toggles filter.
     final upcomingPill = find.byKey(const Key('home_upcoming_filter'));
     await tester.ensureVisible(upcomingPill);
     await tester.tap(upcomingPill);
@@ -464,29 +469,18 @@ void main() {
     expect(find.byType(PosterCard), findsOneWidget);
     expect(find.text('Omega'), findsOneWidget);
 
-    // Quick Upcoming pill stays highlighted without duplicating its label on Status dropdown.
-    final statusButton = find.byKey(const Key('home_status_filter'));
-    expect(
-      find.descendant(of: statusButton, matching: find.text('Semua Status')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: statusButton, matching: find.text('Segera Tayang')),
-      findsNothing,
-    );
-
     // Tap quick Upcoming pill again to clear filter.
     await tester.tap(upcomingPill);
     await waitForAsync(tester);
     expect(find.byType(PosterCard), findsNWidgets(4));
 
-    // Open status sheet and select Lagi Nonton.
-    await tester.ensureVisible(statusButton);
-    await tester.tap(statusButton);
+    // Open header Filter & Sort sheet and select Lagi Nonton.
+    final filterSortButton = find.byKey(const Key('home_filter_sort_button'));
+    await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(ListTile),
+        of: find.byType(BottomSheet),
         matching: find.text('Lagi Nonton'),
       ),
     );
@@ -495,13 +489,12 @@ void main() {
     expect(find.byType(PosterCard), findsOneWidget);
     expect(find.text('Gamma'), findsOneWidget);
 
-    // Open status sheet and select Segera Tayang -> syncs quick pill.
-    await tester.ensureVisible(statusButton);
-    await tester.tap(statusButton);
+    // Select Segera Tayang in sheet -> syncs quick pill.
+    await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(ListTile),
+        of: find.byType(BottomSheet),
         matching: find.text('Segera Tayang'),
       ),
     );
@@ -513,13 +506,12 @@ void main() {
     );
     expect(container.read(entryFilterProvider).status, WatchStatus.upcoming);
 
-    // Reset back to Semua Status.
-    await tester.ensureVisible(statusButton);
-    await tester.tap(statusButton);
+    // Reset back to Semua Status via sheet.
+    await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(ListTile),
+        of: find.byType(BottomSheet),
         matching: find.text('Semua Status'),
       ),
     );
@@ -537,27 +529,38 @@ void main() {
     expect(renderedTitles(), <String>['Omega', 'Beta', 'Gamma', 'Alpha']);
 
     // Sort by highest rating -> Gamma (9.5), Alpha (7.0), Beta/Omega (null, title asc).
-    final sortButton = find.byKey(const Key('home_sort_menu'));
-    await tester.ensureVisible(sortButton);
-    await tester.tap(sortButton);
+    await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rating Tertinggi'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Rating Tertinggi'),
+      ),
+    );
     await waitForAsync(tester);
     expect(renderedTitles(), <String>['Gamma', 'Alpha', 'Beta', 'Omega']);
 
     // Sort by title A-Z -> Alpha, Beta, Gamma, Omega.
-    await tester.ensureVisible(sortButton);
-    await tester.tap(sortButton);
+    await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Judul A–Z'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Judul A–Z'),
+      ),
+    );
     await waitForAsync(tester);
     expect(renderedTitles(), <String>['Alpha', 'Beta', 'Gamma', 'Omega']);
 
     // Sort by release year -> Omega (2027), Gamma (2024), Beta (2020), Alpha (2010).
-    await tester.ensureVisible(sortButton);
-    await tester.tap(sortButton);
+    await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tahun Rilis'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Tahun Rilis'),
+      ),
+    );
     await waitForAsync(tester);
     expect(renderedTitles(), <String>['Omega', 'Gamma', 'Beta', 'Alpha']);
   });
@@ -613,25 +616,17 @@ void main() {
       await tester.pump();
       expect(addCalls, 1);
 
-      // Poster image renders for p1, placeholder icon renders for p2.
-      expect(find.byType(Image), findsOneWidget);
+      // Poster image renders for p1 (plus header Lumi avatar), placeholder icon renders for p2.
+      expect(find.byType(Image), findsNWidgets(2));
       expect(find.byIcon(Icons.movie_outlined), findsOneWidget);
 
-      // PosterCard draws its 1px border in foreground so opaque posters don't hide it.
-      final cardBorders = tester
-          .widgetList<DecoratedBox>(
-            find.descendant(
-              of: find.byType(PosterCard).first,
-              matching: find.byType(DecoratedBox),
-            ),
-          )
-          .where((box) => box.position == DecorationPosition.foreground)
-          .toList();
-      expect(cardBorders, isNotEmpty);
-      final cardDecoration = cardBorders.first.decoration as BoxDecoration;
-      expect(cardDecoration.border, isA<Border>());
-
-      // Rating shown for p1.
+      // Anti-slop: no overflow `...` button on PosterCard and no outer card border.
+      expect(find.byKey(const ValueKey<String>('poster_menu_p1')), findsNothing);
+      expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+      final p1RatingBadge = find.byKey(
+        const ValueKey<String>('poster_rating_badge_p1'),
+      );
+      expect(p1RatingBadge, findsOneWidget);
       expect(find.text('9.0'), findsOneWidget);
 
       // Tap card invokes onEntryTap.
@@ -639,30 +634,47 @@ void main() {
       await tester.pump();
       expect(tappedEntry?.id, 'p1');
 
-      // Open card menu -> Edit (verify enlarged >=40x40 touch target).
-      final p1Menu = find.byKey(const ValueKey<String>('poster_menu_p1'));
-      final p1MenuSize = tester.getSize(p1Menu);
-      expect(p1MenuSize.width, greaterThanOrEqualTo(40));
-      expect(p1MenuSize.height, greaterThanOrEqualTo(40));
-      await tester.tap(p1Menu);
+      final p1Card = find.byKey(const ValueKey<String>('p1'));
+
+      // Long-press card opens action sheet -> Edit.
+      await tester.longPress(p1Card);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Edit'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(editedEntry?.id, 'p1');
 
-      // Open card menu -> Favorite.
-      await tester.tap(p1Menu);
+      // Long-press card -> Favorite -> shows micro-heart in bottom meta row.
+      await tester.longPress(p1Card);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Favorit').last);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Favorit'),
+        ),
+      );
       await waitForAsync(tester);
 
       final favEntry = await tester.runAsync(() => mediaRepo.getById('p1'));
       expect(favEntry?.isFavorite, isTrue);
+      expect(
+        find.byKey(const ValueKey<String>('poster_favorite_icon_p1')),
+        findsOneWidget,
+      );
 
-      // Open card menu -> Delete -> Cancel keeps entry and files.
-      await tester.tap(p1Menu);
+      // Long-press card -> Delete -> Cancel keeps entry and files.
+      await tester.longPress(p1Card);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Hapus'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Hapus'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Hapus Tontonan?'), findsOneWidget);
@@ -679,10 +691,15 @@ void main() {
       expect(posterFile.existsSync(), isTrue);
       expect(backdropFile.existsSync(), isTrue);
 
-      // Open card menu -> Delete -> Confirm removes entry & local image files.
-      await tester.tap(p1Menu);
+      // Long-press card -> Delete -> Confirm removes entry & local image files.
+      await tester.longPress(p1Card);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Hapus'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Hapus'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -726,11 +743,15 @@ void main() {
       expect(find.byType(PosterCard), findsNWidgets(2));
 
       // Change sort order to Highest Rating before applying a non-matching filter.
-      final sortButton = find.byKey(const Key('home_sort_menu'));
-      await tester.ensureVisible(sortButton);
-      await tester.tap(sortButton);
+      final filterSortButton = find.byKey(const Key('home_filter_sort_button'));
+      await tester.tap(filterSortButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Rating Tertinggi'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Rating Tertinggi'),
+        ),
+      );
       await waitForAsync(tester);
 
       // Search for a term matching no entries.
@@ -823,7 +844,7 @@ void main() {
     expect(delegate.crossAxisCount, 3);
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(TextField)).height, greaterThan(44));
-    expect(find.text('2024'), findsOneWidget);
+    expect(find.text('2024 · Film'), findsOneWidget);
     expect(find.text('10.0'), findsOneWidget);
   });
 
@@ -859,9 +880,14 @@ void main() {
     await pumpHomeScreen(tester, posterStorageOverride: failingStorage);
     expect(find.text('Blade Runner'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey<String>('poster_menu_fail1')));
+    await tester.longPress(find.byKey(const ValueKey<String>('fail1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hapus'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Hapus'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
@@ -971,9 +997,14 @@ void main() {
       await waitForAsync(tester);
 
       final initialVersion = container.read(dataVersionProvider);
-      await tester.tap(find.byKey(const ValueKey<String>('poster_menu_hf-1')));
+      await tester.longPress(find.byKey(const ValueKey<String>('hf-1')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Favorit').last);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Favorit'),
+        ),
+      );
       await tester.pump();
 
       // Unmount HomeScreen while toggleFavorite is still in flight.

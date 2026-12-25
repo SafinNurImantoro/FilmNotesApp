@@ -28,8 +28,6 @@ class StatsScreen extends ConsumerStatefulWidget {
 }
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
-  static const Color _favoritesAccent = Color(0xFFFF6B81);
-
   int _selectedMonths = 6;
   StatsSummary? _cachedSummary;
 
@@ -53,6 +51,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(
           l10n.navStats,
           style: TextStyle(
@@ -66,72 +65,86 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         child: !widget.isActive && _cachedSummary == null
             ? const SizedBox.shrink()
             : statsAsync.when(
-          loading: () => Center(
-            child: CircularProgressIndicator(color: colors.primary),
-          ),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(
-                    Icons.error_outline_rounded,
-                    color: colors.textSecondary,
-                    size: 36,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    error.toString(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: colors.textSecondary,
-                      fontSize: 13,
+                loading: () => Center(
+                  child: CircularProgressIndicator(color: colors.primary),
+                ),
+                error: (error, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.error_outline_rounded,
+                          color: colors.textSecondary,
+                          size: 36,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          error.toString(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton(
+                          onPressed: () =>
+                              ref.invalidate(statsSummaryProvider(12)),
+                          child: Text(l10n.actionRetry),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: () =>
-                        ref.invalidate(statsSummaryProvider(12)),
-                    child: Text(l10n.actionRetry),
-                  ),
-                ],
+                ),
+                data: (summary) {
+                  if (summary.isEmpty) {
+                    return _EmptyStatsCard(message: l10n.statsNoData);
+                  }
+                  final visibleMonthlyCounts =
+                      _selectedMonths == 12 ||
+                              summary.monthlyCounts.length <= _selectedMonths
+                          ? summary.monthlyCounts
+                          : summary.monthlyCounts.sublist(
+                              summary.monthlyCounts.length - _selectedMonths,
+                            );
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 44),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        _PeriodToggle(
+                          selectedMonths: _selectedMonths,
+                          label6M: l10n.statsMonths6,
+                          label12M: l10n.statsMonths12,
+                          onSelect: (months) {
+                            if (_selectedMonths != months) {
+                              setState(() => _selectedMonths = months);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        _buildSummaryGrid(colors, l10n, summary),
+                        const SizedBox(height: 16),
+                        _buildMonthlyActivityCard(
+                          context,
+                          colors,
+                          l10n,
+                          visibleMonthlyCounts,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildStatusAndGenresCard(
+                          context,
+                          colors,
+                          l10n,
+                          summary,
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ),
-          ),
-          data: (summary) {
-            if (summary.isEmpty) {
-              return _EmptyStatsCard(message: l10n.statsNoData);
-            }
-            final visibleMonthlyCounts =
-                _selectedMonths == 12 ||
-                        summary.monthlyCounts.length <= _selectedMonths
-                    ? summary.monthlyCounts
-                    : summary.monthlyCounts.sublist(
-                        summary.monthlyCounts.length - _selectedMonths,
-                      );
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _buildSummaryGrid(colors, l10n, summary),
-                  const SizedBox(height: 16),
-                  _buildStatusDistributionCard(colors, l10n, summary),
-                  const SizedBox(height: 16),
-                  _buildTopTagsCard(colors, l10n, summary),
-                  const SizedBox(height: 16),
-                  _buildMonthlyActivityCard(
-                    context,
-                    colors,
-                    l10n,
-                    visibleMonthlyCounts,
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
       ),
     );
   }
@@ -183,7 +196,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               Expanded(
                 child: _MetricCard(
                   icon: Icons.favorite_rounded,
-                  iconColor: _favoritesAccent,
+                  iconColor: colors.danger,
                   label: l10n.statsTotalFavorites,
                   value: '${summary.totalFavorites}',
                 ),
@@ -191,7 +204,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _MetricCard(
-                  icon: Icons.notes_rounded,
+                  icon: Icons.rate_review_outlined,
                   iconColor: colors.textSecondary,
                   label: l10n.statsTotalWithNotes,
                   value: '${summary.totalWithNotes}',
@@ -204,114 +217,143 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     );
   }
 
-  Widget _buildStatusDistributionCard(
+  Widget _buildStatusAndGenresCard(
+    BuildContext context,
     ScenemaColors colors,
     AppLocalizations l10n,
     StatsSummary summary,
   ) {
-    return _SectionCard(
-      title: l10n.statsStatusDistribution,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox(
-              height: 12,
-              child: Row(
-                children: <Widget>[
-                  if (summary.countWatched > 0)
-                    Expanded(
-                      flex: summary.countWatched,
-                      child: ColoredBox(color: colors.statusWatched),
-                    ),
-                  if (summary.countWatching > 0)
-                    Expanded(
-                      flex: summary.countWatching,
-                      child: ColoredBox(color: colors.statusWatching),
-                    ),
-                  if (summary.countWantToWatch > 0)
-                    Expanded(
-                      flex: summary.countWantToWatch,
-                      child: ColoredBox(
-                        color: colors.statusWantToWatch,
-                      ),
-                    ),
-                  if (summary.countUpcoming > 0)
-                    Expanded(
-                      flex: summary.countUpcoming,
-                      child: ColoredBox(color: colors.statusUpcoming),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: <Widget>[
-              _LegendItem(
-                color: colors.statusWatched,
-                label: l10n.statusWatched,
-                count: summary.countWatched,
-              ),
-              _LegendItem(
-                color: colors.statusWatching,
-                label: l10n.statusWatching,
-                count: summary.countWatching,
-              ),
-              _LegendItem(
-                color: colors.statusWantToWatch,
-                label: l10n.statusWantToWatch,
-                count: summary.countWantToWatch,
-              ),
-              _LegendItem(
-                color: colors.statusUpcoming,
-                label: l10n.statusUpcoming,
-                count: summary.countUpcoming,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTopTagsCard(
-    ScenemaColors colors,
-    AppLocalizations l10n,
-    StatsSummary summary,
-  ) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final maxCount = summary.topTags.isEmpty
         ? 1
         : summary.topTags.map((tag) => tag.count).reduce(math.max);
 
-    return _SectionCard(
-      title: l10n.statsTopGenres,
-      subtitle: summary.topTagsFallbackToAll
-          ? l10n.statsTopGenresAllFallback
-          : null,
-      child: summary.topTags.isEmpty
-          ? Text(
-              l10n.statsNoTagsYet,
-              style: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 13,
-              ),
-            )
-          : Column(
-              children: <Widget>[
-                for (var i = 0; i < summary.topTags.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(height: 12),
-                  _TagRankRow(
-                    rank: i + 1,
-                    stat: summary.topTags[i],
-                    ratio: summary.topTags[i].count / maxCount,
+    final donutWidget = _StatusDonut(
+      colors: colors,
+      l10n: l10n,
+      summary: summary,
+    );
+    final legendWidget = Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      children: <Widget>[
+        _LegendItem(
+          color: colors.statusWatched,
+          label: l10n.statusWatched,
+          count: summary.countWatched,
+        ),
+        _LegendItem(
+          color: colors.statusWatching,
+          label: l10n.statusWatching,
+          count: summary.countWatching,
+        ),
+        _LegendItem(
+          color: colors.statusWantToWatch,
+          label: l10n.statusWantToWatch,
+          count: summary.countWantToWatch,
+        ),
+        _LegendItem(
+          color: colors.statusUpcoming,
+          label: l10n.statusUpcoming,
+          count: summary.countUpcoming,
+        ),
+      ],
+    );
+    final topGenresWidget = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          l10n.statsTopGenres,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: colors.textPrimary,
+          ),
+        ),
+        if (summary.topTagsFallbackToAll) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            l10n.statsTopGenresAllFallback,
+            style: TextStyle(
+              fontSize: 12,
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (summary.topTags.isEmpty)
+          Text(
+            l10n.statsNoTagsYet,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 13,
+            ),
+          )
+        else
+          Column(
+            children: <Widget>[
+              for (var i = 0; i < summary.topTags.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: 10),
+                _TagRankRow(
+                  rank: i + 1,
+                  stat: summary.topTags[i],
+                  ratio: summary.topTags[i].count / maxCount,
+                ),
+              ],
+            ],
+          ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _SectionCard(
+          title: l10n.statsStatusDistribution,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final sideBySide =
+                  constraints.maxWidth >= 420 && textScale < 1.35;
+              if (sideBySide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    donutWidget,
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[legendWidget],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  donutWidget,
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: legendWidget,
                   ),
                 ],
-              ],
-            ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.border),
+          ),
+          child: topGenresWidget,
+        ),
+      ],
     );
   }
 
@@ -333,33 +375,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
     return _SectionCard(
       title: l10n.statsMonthlyActivity,
-      trailing: Wrap(
-        spacing: 6,
-        children: <Widget>[
-          ChoiceChip(
-            label: Text(l10n.statsMonths6),
-            selected: _selectedMonths == 6,
-            showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) {
-              if (_selectedMonths != 6) {
-                setState(() => _selectedMonths = 6);
-              }
-            },
-          ),
-          ChoiceChip(
-            label: Text(l10n.statsMonths12),
-            selected: _selectedMonths == 12,
-            showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) {
-              if (_selectedMonths != 12) {
-                setState(() => _selectedMonths = 12);
-              }
-            },
-          ),
-        ],
-      ),
       child: maxCount == 0
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
@@ -397,15 +412,14 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       drawVerticalLine: false,
                       horizontalInterval: interval.toDouble(),
                       getDrawingHorizontalLine: (_) => FlLine(
-                        color: colors.border,
+                        color: colors.border.withValues(alpha: 0.55),
                         strokeWidth: 1,
                       ),
                     ),
                     barTouchData: BarTouchData(
                       touchTooltipData: BarTouchTooltipData(
                         getTooltipColor: (_) => colors.elevatedSurface,
-                        tooltipBorder:
-                            BorderSide(color: colors.border),
+                        tooltipBorder: BorderSide(color: colors.border),
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           if (groupIndex < 0 ||
                               groupIndex >= monthlyCounts.length) {
@@ -498,8 +512,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                               toY: monthlyCounts[i].count.toDouble(),
                               width: barWidth,
                               color: colors.primary,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(6),
+                              borderRadius: BorderRadius.circular(6),
+                              backDrawRodData: BackgroundBarChartRodData(
+                                show: true,
+                                toY: maxY,
+                                color: colors.highlightContainer.withValues(
+                                  alpha: 0.45,
+                                ),
                               ),
                             ),
                           ],
@@ -535,6 +554,184 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 }
 
+class _PeriodToggle extends StatelessWidget {
+  const _PeriodToggle({
+    required this.selectedMonths,
+    required this.label6M,
+    required this.label12M,
+    required this.onSelect,
+  });
+
+  final int selectedMonths;
+  final String label6M;
+  final String label12M;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colors.highlightContainer,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _SegmentItem(
+              label: label6M,
+              selected: selectedMonths == 6,
+              onTap: () => onSelect(6),
+            ),
+          ),
+          Expanded(
+            child: _SegmentItem(
+              label: label12M,
+              selected: selectedMonths == 12,
+              onTap: () => onSelect(12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentItem extends StatelessWidget {
+  const _SegmentItem({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? colors.onPrimary : colors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusDonut extends StatelessWidget {
+  const _StatusDonut({
+    required this.colors,
+    required this.l10n,
+    required this.summary,
+  });
+
+  final ScenemaColors colors;
+  final AppLocalizations l10n;
+  final StatsSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 128.0;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          PieChart(
+            PieChartData(
+              startDegreeOffset: -90,
+              sectionsSpace: 2,
+              centerSpaceRadius: 42,
+              sections: <PieChartSectionData>[
+                PieChartSectionData(
+                  value: summary.countWatched.toDouble(),
+                  color: colors.statusWatched,
+                  radius: 15,
+                  showTitle: false,
+                ),
+                PieChartSectionData(
+                  value: summary.countWatching.toDouble(),
+                  color: colors.statusWatching,
+                  radius: 15,
+                  showTitle: false,
+                ),
+                PieChartSectionData(
+                  value: summary.countWantToWatch.toDouble(),
+                  color: colors.statusWantToWatch,
+                  radius: 15,
+                  showTitle: false,
+                ),
+                PieChartSectionData(
+                  value: summary.countUpcoming.toDouble(),
+                  color: colors.statusUpcoming,
+                  radius: 15,
+                  showTitle: false,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    '${summary.totalWatched}/${summary.totalEntries}',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    l10n.statusWatched,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EmptyStatsCard extends StatelessWidget {
   const _EmptyStatsCard({required this.message});
 
@@ -544,8 +741,8 @@ class _EmptyStatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.scenemaColors;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 44),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -557,27 +754,21 @@ class _EmptyStatsCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: colors.elevatedSurface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: colors.border),
-                ),
-                child: Icon(
-                  Icons.bar_chart_rounded,
-                  size: 30,
-                  color: colors.textSecondary,
+              SizedBox(
+                width: 112,
+                height: 112,
+                child: Image.asset(
+                  'assets/images/mascots/lumi_star.png',
+                  fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: colors.textPrimary,
                 ),
               ),
@@ -611,7 +802,7 @@ class _MetricCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.border),
       ),
       child: Column(
@@ -669,13 +860,9 @@ class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.title,
     required this.child,
-    this.subtitle,
-    this.trailing,
   });
 
   final String title;
-  final String? subtitle;
-  final Widget? trailing;
   final Widget child;
 
   @override
@@ -685,40 +872,20 @@ class _SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              if (trailing != null) ...<Widget>[
-                const SizedBox(width: 8),
-                trailing!,
-              ],
-            ],
-          ),
-          if (subtitle != null) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              subtitle!,
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.textSecondary,
-              ),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: colors.textPrimary,
             ),
-          ],
+          ),
           const SizedBox(height: 14),
           child,
         ],
@@ -753,12 +920,14 @@ class _LegendItem extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(
-          '$label ($count)',
-          style: TextStyle(
-            fontSize: 12,
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            '$label ($count)',
+            style: TextStyle(
+              fontSize: 12,
+              color: colors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -825,7 +994,7 @@ class _TagRankRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ratio.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: colors.elevatedSurface,
+            backgroundColor: colors.highlightContainer.withValues(alpha: 0.5),
             color: colors.primary,
           ),
         ),

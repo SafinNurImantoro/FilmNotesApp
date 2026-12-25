@@ -269,14 +269,14 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
         ),
         actions: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 10),
             child: TextButton.icon(
               key: const Key('tmdb_add_manual_button'),
               onPressed: _openManualForm,
-              icon: const Icon(Icons.edit_outlined, size: 18),
+              icon: const Icon(Icons.edit_outlined, size: 16),
               label: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.56,
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.52,
                 ),
                 child: Text(
                   l10n.entryAddManual,
@@ -285,7 +285,15 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                 ),
               ),
               style: TextButton.styleFrom(
-                foregroundColor: colors.primary,
+                backgroundColor: colors.highlightContainer,
+                foregroundColor: colors.textPrimary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
               ),
             ),
           ),
@@ -306,6 +314,19 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: l10n.entrySearchTmdbHint,
+                  fillColor: colors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: colors.primary, width: 1.5),
+                  ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 20,
@@ -522,13 +543,12 @@ class _TmdbResultTile extends StatelessWidget {
                         if (item.tmdbRating != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
+                              horizontal: 8,
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: colors.elevatedSurface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: colors.border),
+                              color: colors.ratingPillBg,
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -536,15 +556,15 @@ class _TmdbResultTile extends StatelessWidget {
                                 Icon(
                                   Icons.star_rounded,
                                   size: 13,
-                                  color: colors.ratingStar,
+                                  color: colors.ratingPillFg,
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
                                   item.tmdbRating!.toStringAsFixed(1),
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.textPrimary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: colors.ratingPillFg,
                                   ),
                                 ),
                               ],
@@ -562,19 +582,27 @@ class _TmdbResultTile extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: colors.statusWatchedBg,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: colors.statusWatched.withValues(
-                                  alpha: 0.45,
-                                ),
-                              ),
                             ),
-                            child: Text(
-                              l10n.entryAlreadyInCollection,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: colors.statusWatchedFg,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 13,
+                                  color: colors.statusWatchedFg,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    l10n.entryAlreadyInCollection,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.statusWatchedFg,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                       ],

@@ -46,6 +46,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get navTags => 'Tag';
 
   @override
+  String get homeSubtitle => 'Watch. Write. Remember.';
+
+  @override
+  String get homeFilterSortTitle => 'Filter & Urutkan';
+
+  @override
   String get searchHint => 'Cari judul atau review...';
 
   @override

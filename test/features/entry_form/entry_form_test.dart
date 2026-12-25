@@ -728,8 +728,8 @@ void main() {
       home: const HomeScreen(),
     );
 
-    // Home '+' opens TmdbSearchScreen.
-    await tester.tap(find.byKey(const Key('home_add_button')));
+    // Home trailing add card opens TmdbSearchScreen.
+    await tester.tap(find.byKey(const Key('home_add_card')));
     await waitForAsync(tester, maxTicks: 8);
     expect(find.byType(TmdbSearchScreen), findsOneWidget);
 

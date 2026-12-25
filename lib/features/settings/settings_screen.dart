@@ -389,6 +389,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(
           l10n.navSettings,
           style: TextStyle(
@@ -400,51 +401,92 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 44),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _SettingsSectionCard(
                 title: l10n.settingsDriveBackup,
+                backgroundColor: colors.highlightContainer,
+                borderColor: colors.primary.withValues(alpha: 0.25),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        Icon(
-                          driveState.isConnected
-                              ? Icons.cloud_done_rounded
-                              : Icons.cloud_off_rounded,
-                          size: 18,
-                          color: driveState.isConnected
-                              ? colors.primary
-                              : colors.textSecondary,
+                        Container(
+                          width: 48,
+                          height: 48,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/mascots/lumi_clapperboard.png',
+                              fit: BoxFit.contain,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            driveState.accountEmail ??
-                                l10n.settingsDriveDisconnected,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: hasAccount
-                                  ? colors.textPrimary
-                                  : colors.textSecondary,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                driveState.accountEmail ??
+                                    l10n.settingsDriveDisconnected,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: hasAccount
+                                      ? colors.textPrimary
+                                      : colors.textSecondary,
+                                ),
+                              ),
+                              if (driveState.isConnected) ...<Widget>[
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.statusWatchedBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 13,
+                                        color: colors.statusWatchedFg,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          l10n.settingsDriveConnected,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.statusWatchedFg,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        if (driveState.isConnected)
-                          Text(
-                            l10n.settingsDriveConnected,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colors.primary,
-                            ),
-                          ),
                       ],
                     ),
                     if (driveState.needsReconnect) ...<Widget>[
@@ -593,17 +635,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   () => _handleConnectDrive(l10n)),
                         icon: const Icon(Icons.cloud_upload_outlined, size: 18),
                         label: Text(l10n.settingsDriveConnect),
-                      )
-                    else
-                      OutlinedButton.icon(
-                        onPressed: driveState.isBusy
-                            ? null
-                            : () => coordinator.disconnect(),
-                        icon: const Icon(Icons.logout_rounded, size: 18),
-                        label: Text(l10n.settingsDriveDisconnect),
                       ),
                     const SizedBox(height: 8),
                     OutlinedButton(
+                      style: driveState.isConnected
+                          ? OutlinedButton.styleFrom(
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
+                              side: BorderSide(color: colors.primary),
+                            )
+                          : OutlinedButton.styleFrom(
+                              backgroundColor: colors.surface,
+                            ),
                       onPressed:
                           widget.onBackupNow ??
                           (driveState.isConnected && !driveState.isBusy
@@ -613,6 +656,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: colors.surface,
+                      ),
                       onPressed:
                           widget.onRestoreDrive ??
                           (driveState.isConnected && !driveState.isBusy
@@ -620,35 +666,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               : null),
                       child: Text(l10n.settingsDriveRestore),
                     ),
+                    if (hasAccount) ...<Widget>[
+                      const SizedBox(height: 4),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.danger,
+                        ),
+                        onPressed: driveState.isBusy
+                            ? null
+                            : () => coordinator.disconnect(),
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: Text(l10n.settingsDriveDisconnect),
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 16),
               _SettingsSectionCard(
                 title: l10n.settingsLocalBackup,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    OutlinedButton.icon(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    final stackVertically =
+                        constraints.maxWidth < 340 || textScale >= 1.3;
+                    final exportButton = OutlinedButton.icon(
                       onPressed:
                           widget.onExportZip ??
                           (!driveState.isBusy
                               ? () => _handleExportZip(l10n)
                               : null),
                       icon: const Icon(Icons.upload_file_outlined, size: 18),
-                      label: Text(l10n.settingsExportZip),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
+                      label: Text(
+                        l10n.settingsExportZip,
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                    final importButton = OutlinedButton.icon(
                       onPressed:
                           widget.onImportZip ??
                           (!driveState.isBusy
                               ? () => _handleImportZip(l10n)
                               : null),
                       icon: const Icon(Icons.download_outlined, size: 18),
-                      label: Text(l10n.settingsImportZip),
-                    ),
-                  ],
+                      label: Text(
+                        l10n.settingsImportZip,
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                    if (stackVertically) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          exportButton,
+                          const SizedBox(height: 8),
+                          importButton,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: <Widget>[
+                        Expanded(child: exportButton),
+                        const SizedBox(width: 10),
+                        Expanded(child: importButton),
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 16),
@@ -700,12 +784,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             color: colors.primary,
                           ),
                           const SizedBox(width: 12),
-                          Text(
-                            l10n.settingsLanguage,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
+                          Expanded(
+                            child: Text(
+                              l10n.settingsLanguage,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
                             ),
                           ),
                         ],
@@ -784,19 +870,23 @@ class _SettingsSectionCard extends StatelessWidget {
   const _SettingsSectionCard({
     required this.title,
     required this.child,
+    this.backgroundColor,
+    this.borderColor,
   });
 
   final String title;
   final Widget child;
+  final Color? backgroundColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.scenemaColors;
     return Material(
-      color: colors.surface,
+      color: backgroundColor ?? colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colors.border),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: borderColor ?? colors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(

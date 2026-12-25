@@ -161,6 +161,18 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get navTags;
 
+  /// No description provided for @homeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch. Write. Remember.'**
+  String get homeSubtitle;
+
+  /// No description provided for @homeFilterSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter & Sort'**
+  String get homeFilterSortTitle;
+
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:

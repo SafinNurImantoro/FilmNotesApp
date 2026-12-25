@@ -628,9 +628,9 @@ e:\Ngulik\FilmNotesApp\
 
 **Skills:** `anti-slop` (during), `ponytail`, `test-driven-development`, `verification-before-completion`
 
-- [ ] **Step 1:** Redesign `MainShell` menjadi 4 tab (`Home`, `Stats`, `Tags`, `Settings`) dengan tombol `+` diamond di tengah (tap target >= 48×48dp); dukung mode embedded tab pada `ManageTagsScreen`.
-- [ ] **Step 2:** Redesign `HomeScreen` (header avatar Lumi + `SCENEMA.` + filter/sort icon button, filter container lembut dengan `Upcoming`, empty state memakai `lumi_clapperboard`) dan `PosterCard` anti-slop (micro icon-only status badge 24dp kiri atas, rating pill kuning kanan atas, favorit micro-heart di metadata bawah, menu aksi via long-press).
-- [ ] **Step 3:** Redesign `WelcomeScreen`, `DetailScreen` (subtle ambient top wash + kartu `Review` read-only + tombol Edit), `StatsScreen` (`6M/12M`, bar chart track lembut, Donut chart 4 status termasuk `Upcoming` + Top 5 Genres), `TmdbSearchScreen`, dan `SettingsScreen` (kartu Drive + maskot Lumi).
-- [ ] **Step 4:** Perbarui & tambah widget test seluruh layar, jalankan `flutter analyze` & `flutter test`, lalu commit.
+- [x] **Step 1:** Redesign `MainShell` menjadi 4 tab (`Home`, `Stats`, `Tags`, `Settings`) dengan tombol `+` diamond di tengah (tap target >= 48×48dp); dukung mode embedded tab pada `ManageTagsScreen`.
+- [x] **Step 2:** Redesign `HomeScreen` (header avatar Lumi + `SCENEMA.` + filter/sort icon button, filter container lembut dengan `Upcoming`, empty state memakai `lumi_clapperboard`) dan `PosterCard` anti-slop (micro icon-only status badge 24dp kiri atas, rating pill kuning kanan atas, favorit micro-heart di metadata bawah, menu aksi via long-press).
+- [x] **Step 3:** Redesign `WelcomeScreen`, `DetailScreen` (subtle ambient top wash + kartu `Review` read-only + tombol Edit), `StatsScreen` (`6M/12M`, bar chart track lembut, Donut chart 4 status termasuk `Upcoming` + Top 5 Genres), `TmdbSearchScreen`, dan `SettingsScreen` (kartu Drive + maskot Lumi).
+- [x] **Step 4:** Perbarui & tambah widget test seluruh layar, jalankan `flutter analyze` & `flutter test`, cek `flutter build apk --debug`, lalu commit.
 
 

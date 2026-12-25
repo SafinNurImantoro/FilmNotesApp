@@ -175,11 +175,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     recordLocalDataMutation(container);
   }
 
-  Future<void> _showStatusSheet(WatchStatus? currentStatus) async {
+  Future<void> _showFilterSortSheet(EntryFilter filter) async {
     final l10n = AppLocalizations.of(context)!;
     final sheetColors = context.scenemaColors;
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: sheetColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -187,7 +188,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       builder: (sheetContext) {
         final colors = sheetContext.scenemaColors;
-        final options = <(WatchStatus?, String)>[
+        final statusOptions = <(WatchStatus?, String)>[
           (null, l10n.statusAll),
           (WatchStatus.watched, l10n.statusWatched),
           (WatchStatus.watching, l10n.statusWatching),
@@ -206,27 +207,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: Container(
                     width: 36,
                     height: 4,
-                    margin: const EdgeInsets.only(bottom: 8),
+                    margin: const EdgeInsets.only(bottom: 10),
                     decoration: BoxDecoration(
                       color: colors.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                for (final (status, label) in options)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Text(
+                    l10n.homeFilterSortTitle,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                  child: Text(
+                    l10n.entryFieldStatus,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+                for (final (status, label) in statusOptions)
                   ListTile(
+                    dense: true,
                     title: Text(
                       label,
                       style: TextStyle(
-                        fontWeight: currentStatus == status
+                        fontWeight: filter.status == status
                             ? FontWeight.w600
                             : FontWeight.w500,
-                        color: currentStatus == status
+                        color: filter.status == status
                             ? colors.primary
                             : colors.textPrimary,
                       ),
                     ),
-                    trailing: currentStatus == status
+                    trailing: filter.status == status
                         ? Icon(
                             Icons.check_rounded,
                             color: colors.primary,
@@ -235,6 +259,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         : null,
                     onTap: () {
                       ref.read(entryFilterProvider.notifier).setStatus(status);
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Divider(),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                  child: Text(
+                    l10n.sortLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+                for (final order in SortOrder.values)
+                  ListTile(
+                    dense: true,
+                    title: Text(
+                      _sortLabel(l10n, order),
+                      style: TextStyle(
+                        fontWeight: filter.sortOrder == order
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: filter.sortOrder == order
+                            ? colors.primary
+                            : colors.textPrimary,
+                      ),
+                    ),
+                    trailing: filter.sortOrder == order
+                        ? Icon(
+                            Icons.check_rounded,
+                            color: colors.primary,
+                            size: 20,
+                          )
+                        : null,
+                    onTap: () {
+                      ref
+                          .read(entryFilterProvider.notifier)
+                          .setSortOrder(order);
                       Navigator.of(sheetContext).pop();
                     },
                   ),
@@ -262,6 +329,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               orElse: () => null,
             );
     final hasActiveFilters = _hasActiveFilters(filter);
+    final hasSheetFilterActive =
+        (filter.status != null && filter.status != WatchStatus.upcoming) ||
+            filter.sortOrder != SortOrder.newest;
     final totalCountAsync =
         hasActiveFilters && (entriesAsync.value?.isEmpty ?? false)
             ? ref.watch(totalEntryCountProvider)
@@ -275,199 +345,291 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               child: Row(
                 children: <Widget>[
-                  Expanded(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: _onSearchChanged,
-                        textInputAction: TextInputAction.search,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: colors.textPrimary,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: l10n.searchHint,
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            size: 20,
-                            color: colors.textSecondary,
-                          ),
-                          suffixIcon: _hasSearchText
-                              ? IconButton(
-                                  key: const Key('home_search_clear'),
-                                  tooltip: MaterialLocalizations.of(
-                                    context,
-                                  ).closeButtonTooltip,
-                                  icon: Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                    color: colors.textSecondary,
-                                  ),
-                                  onPressed: _clearSearch,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
+                  Container(
                     width: 44,
                     height: 44,
-                    child: Material(
-                      color: colors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                      clipBehavior: Clip.antiAlias,
-                      child: IconButton(
-                        key: const Key('home_add_button'),
-                        tooltip: l10n.homeAddEntry,
-                        onPressed: _handleAddEntry,
-                        icon: Icon(
-                          Icons.add_rounded,
-                          color: colors.onPrimary,
-                          size: 22,
-                        ),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.border),
+                    ),
+                    padding: const EdgeInsets.all(3),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/mascots/lumi_clapperboard.png',
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Row(
-                children: <Widget>[
-                  _FilterPill(
-                    label: l10n.filterAll,
-                    selected: filter.mediaType == null,
-                    onTap: () => ref
-                        .read(entryFilterProvider.notifier)
-                        .setMediaType(null),
-                  ),
-                  const SizedBox(width: 6),
-                  _FilterPill(
-                    label: l10n.filterMovie,
-                    selected: filter.mediaType == MediaType.movie,
-                    onTap: () => ref
-                        .read(entryFilterProvider.notifier)
-                        .setMediaType(MediaType.movie),
-                  ),
-                  const SizedBox(width: 6),
-                  _FilterPill(
-                    label: l10n.filterSeries,
-                    selected: filter.mediaType == MediaType.series,
-                    onTap: () => ref
-                        .read(entryFilterProvider.notifier)
-                        .setMediaType(MediaType.series),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 18,
-                    margin: const EdgeInsets.symmetric(horizontal: 10),
-                    color: colors.border,
-                  ),
-                  _FilterPill(
-                    label: l10n.filterFavorites,
-                    selected: filter.favoriteOnly,
-                    icon: filter.favoriteOnly
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    onTap: () => ref
-                        .read(entryFilterProvider.notifier)
-                        .toggleFavoriteOnly(),
-                  ),
-                  const SizedBox(width: 6),
-                  _FilterPill(
-                    key: const Key('home_upcoming_filter'),
-                    label: l10n.statusUpcoming,
-                    icon: Icons.schedule_rounded,
-                    selected: filter.status == WatchStatus.upcoming,
-                    onTap: () => ref
-                        .read(entryFilterProvider.notifier)
-                        .toggleUpcoming(),
-                  ),
-                  const SizedBox(width: 6),
-                  _FilterPill(
-                    key: const Key('home_status_filter'),
-                    label: _statusLabel(
-                      l10n,
-                      filter.status == WatchStatus.upcoming
-                          ? null
-                          : filter.status,
-                    ),
-                    selected:
-                        filter.status != null &&
-                        filter.status != WatchStatus.upcoming,
-                    trailingIcon: Icons.keyboard_arrow_down_rounded,
-                    onTap: () => _showStatusSheet(filter.status),
-                  ),
-                  const SizedBox(width: 6),
-                  _SortMenuButton(
-                    currentSort: filter.sortOrder,
-                    l10n: l10n,
-                    onSelected: (sortOrder) => ref
-                        .read(entryFilterProvider.notifier)
-                        .setSortOrder(sortOrder),
-                  ),
-                ],
-              ),
-            ),
-            if (tags.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: <Widget>[
-                    if (filter.tagId != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 16, right: 6),
-                        child: _TagResetChip(
-                          onTap: () =>
-                              ref.read(entryFilterProvider.notifier).clearTag(),
-                        ),
-                      ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: EdgeInsets.fromLTRB(
-                          filter.tagId != null ? 0 : 16,
-                          0,
-                          16,
-                          0,
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            for (var i = 0; i < tags.length; i++) ...<Widget>[
-                              if (i > 0) const SizedBox(width: 6),
-                              _TagPill(
-                                key: ValueKey<String>(
-                                  'home_tag_${tags[i].id}',
-                                ),
-                                label: tags[i].name,
-                                selected: filter.tagId == tags[i].id,
-                                onTap: () => ref
-                                    .read(entryFilterProvider.notifier)
-                                    .selectTag(tags[i].id),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text.rich(
+                          TextSpan(
+                            text: 'SCENEMA',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              height: 1.1,
+                              color: colors.textPrimary,
+                            ),
+                            children: <InlineSpan>[
+                              TextSpan(
+                                text: '.',
+                                style: TextStyle(color: colors.primary),
                               ),
                             ],
-                          ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          l10n.homeSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      Material(
+                        color: hasSheetFilterActive
+                            ? colors.highlightContainer
+                            : colors.surface,
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: hasSheetFilterActive
+                                ? colors.primary.withValues(alpha: 0.5)
+                                : colors.border,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: IconButton(
+                          key: const Key('home_filter_sort_button'),
+                          tooltip: l10n.homeFilterSortTitle,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 44,
+                            height: 44,
+                          ),
+                          onPressed: () => _showFilterSortSheet(filter),
+                          icon: Icon(
+                            Icons.tune_rounded,
+                            size: 20,
+                            color: hasSheetFilterActive
+                                ? colors.primary
+                                : colors.textPrimary,
+                          ),
                         ),
                       ),
+                      if (hasSheetFilterActive)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  textInputAction: TextInputAction.search,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: colors.textPrimary,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: l10n.searchHint,
+                    isDense: true,
+                    fillColor: colors.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
                     ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide(color: colors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide(color: colors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide(color: colors.primary, width: 1.5),
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: colors.textSecondary,
+                    ),
+                    suffixIcon: _hasSearchText
+                        ? IconButton(
+                            key: const Key('home_search_clear'),
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).closeButtonTooltip,
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
+                            onPressed: _clearSearch,
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: colors.highlightContainer,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        children: <Widget>[
+                          _FilterPill(
+                            label: l10n.filterAll,
+                            selected: filter.mediaType == null,
+                            onTap: () => ref
+                                .read(entryFilterProvider.notifier)
+                                .setMediaType(null),
+                          ),
+                          const SizedBox(width: 5),
+                          _FilterPill(
+                            label: l10n.filterMovie,
+                            selected: filter.mediaType == MediaType.movie,
+                            onTap: () => ref
+                                .read(entryFilterProvider.notifier)
+                                .setMediaType(MediaType.movie),
+                          ),
+                          const SizedBox(width: 5),
+                          _FilterPill(
+                            label: l10n.filterSeries,
+                            selected: filter.mediaType == MediaType.series,
+                            onTap: () => ref
+                                .read(entryFilterProvider.notifier)
+                                .setMediaType(MediaType.series),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 18,
+                            margin: const EdgeInsets.symmetric(horizontal: 6),
+                            color: colors.textSecondary.withValues(alpha: 0.25),
+                          ),
+                          _FilterPill(
+                            label: l10n.filterFavorites,
+                            selected: filter.favoriteOnly,
+                            icon: filter.favoriteOnly
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            onTap: () => ref
+                                .read(entryFilterProvider.notifier)
+                                .toggleFavoriteOnly(),
+                          ),
+                          const SizedBox(width: 5),
+                          _FilterPill(
+                            key: const Key('home_upcoming_filter'),
+                            label: l10n.statusUpcoming,
+                            icon: Icons.event_rounded,
+                            selected: filter.status == WatchStatus.upcoming,
+                            onTap: () => ref
+                                .read(entryFilterProvider.notifier)
+                                .toggleUpcoming(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (tags.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: <Widget>[
+                          if (filter.tagId != null)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(left: 10, right: 6),
+                              child: _TagResetChip(
+                                onTap: () => ref
+                                    .read(entryFilterProvider.notifier)
+                                    .clearTag(),
+                              ),
+                            ),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: EdgeInsets.fromLTRB(
+                                filter.tagId != null ? 0 : 10,
+                                0,
+                                10,
+                                0,
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  for (var i = 0; i < tags.length; i++) ...<Widget>[
+                                    if (i > 0) const SizedBox(width: 6),
+                                    _TagPill(
+                                      key: ValueKey<String>(
+                                        'home_tag_${tags[i].id}',
+                                      ),
+                                      label: tags[i].name,
+                                      selected: filter.tagId == tags[i].id,
+                                      onTap: () => ref
+                                          .read(entryFilterProvider.notifier)
+                                          .selectTag(tags[i].id),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -476,8 +638,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
                         color: colors.textPrimary,
                       ),
                     ),
@@ -486,21 +648,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (entriesAsync.hasValue)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
+                        horizontal: 9,
+                        vertical: 2.5,
                       ),
                       decoration: BoxDecoration(
-                        color: colors.elevatedSurface,
+                        color: colors.highlightContainer,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: colors.border),
                       ),
                       child: Text(
                         '${entriesAsync.value!.length}',
                         key: const Key('home_entries_count'),
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textSecondary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
                         ),
                       ),
                     ),
@@ -562,9 +723,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final totalCount = totalCountAsync?.value;
       final isFilteredEmpty = hasActiveFilters && (totalCount ?? 0) > 0;
       return _EmptyState(
-        icon: isFilteredEmpty
-            ? Icons.search_off_rounded
-            : Icons.movie_outlined,
+        useMascot: !isFilteredEmpty,
+        icon: Icons.search_off_rounded,
         title: l10n.homeEmptyTitle,
         subtitle: isFilteredEmpty ? null : l10n.homeEmptySubtitle,
         addLabel: l10n.homeAddEntry,
@@ -577,8 +737,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final crossAxisCount = MediaQuery.sizeOf(context).width < 360 ? 2 : 3;
     final textScaler = MediaQuery.textScalerOf(context);
     final titleHeight = textScaler.scale(12.0) * 1.25 * 2;
-    final metaRowHeight = math.max(13.0, textScaler.scale(11.0) * 1.45);
-    final metadataHeight = titleHeight + metaRowHeight + 26.0;
+    final metaRowHeight = math.max(14.0, textScaler.scale(11.0) * 1.45);
+    final metadataHeight = titleHeight + metaRowHeight + 18.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -599,20 +759,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             horizontalPadding,
             4,
             horizontalPadding,
-            24,
+            44,
           ),
           addAutomaticKeepAlives: false,
           scrollCacheExtent: const ScrollCacheExtent.pixels(300),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: spacing,
-            mainAxisSpacing: spacing,
+            mainAxisSpacing: 14,
             mainAxisExtent: posterHeight + metadataHeight,
           ),
           itemCount: entries.length + 1,
           itemBuilder: (context, index) {
             if (index == entries.length) {
               return _AddEntryDashedCard(
+                key: const Key('home_add_card'),
                 label: l10n.homeAddEntry,
                 onTap: _handleAddEntry,
               );
@@ -693,19 +854,17 @@ class _FilterPill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
-    this.trailingIcon,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final IconData? icon;
-  final IconData? trailingIcon;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.scenemaColors;
-    final contentColor = selected ? colors.onPrimary : colors.textSecondary;
+    final contentColor = selected ? colors.onPrimary : colors.textPrimary;
 
     return Material(
       color: Colors.transparent,
@@ -713,13 +872,10 @@ class _FilterPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
           decoration: BoxDecoration(
-            color: selected ? colors.primary : colors.elevatedSurface,
+            color: selected ? colors.primary : colors.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? colors.primary : colors.border,
-            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -732,100 +888,12 @@ class _FilterPill extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: contentColor,
                 ),
               ),
-              if (trailingIcon != null) ...<Widget>[
-                const SizedBox(width: 2),
-                Icon(trailingIcon, size: 15, color: contentColor),
-              ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SortMenuButton extends StatelessWidget {
-  const _SortMenuButton({
-    required this.currentSort,
-    required this.l10n,
-    required this.onSelected,
-  });
-
-  final SortOrder currentSort;
-  final AppLocalizations l10n;
-  final ValueChanged<SortOrder> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.scenemaColors;
-    return PopupMenuButton<SortOrder>(
-      key: const Key('home_sort_menu'),
-      tooltip: l10n.sortLabel,
-      color: colors.elevatedSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.border),
-      ),
-      onSelected: onSelected,
-      itemBuilder: (context) => <PopupMenuEntry<SortOrder>>[
-        for (final order in SortOrder.values)
-          PopupMenuItem<SortOrder>(
-            value: order,
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  Icons.check_rounded,
-                  size: 16,
-                  color: currentSort == order
-                      ? colors.primary
-                      : Colors.transparent,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _sortLabel(l10n, order),
-                  style: TextStyle(
-                    fontWeight: currentSort == order
-                        ? FontWeight.w600
-                        : FontWeight.w500,
-                    color: currentSort == order
-                        ? colors.primary
-                        : colors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: colors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              Icons.sort_rounded,
-              size: 14,
-              color: colors.textSecondary,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              _sortLabel(l10n, currentSort),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -856,27 +924,15 @@ class _TagPill extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? colors.primary : colors.elevatedSurface,
+            color: selected ? colors.primary : colors.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? colors.primary : colors.border,
-            ),
-            boxShadow: selected
-                ? <BoxShadow>[
-                    BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : const <BoxShadow>[],
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? colors.onPrimary : colors.textSecondary,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? colors.onPrimary : colors.textPrimary,
             ),
           ),
         ),
@@ -901,7 +957,7 @@ class _TagResetChip extends StatelessWidget {
         message: tooltip,
         excludeFromSemantics: true,
         child: Material(
-          color: colors.elevatedSurface,
+          color: colors.surface,
           shape: CircleBorder(
             side: BorderSide(color: colors.primary),
           ),
@@ -915,7 +971,7 @@ class _TagResetChip extends StatelessWidget {
               child: Icon(
                 Icons.close_rounded,
                 size: 16,
-                color: colors.textPrimary,
+                color: colors.primary,
               ),
             ),
           ),
@@ -927,6 +983,7 @@ class _TagResetChip extends StatelessWidget {
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
+    required this.useMascot,
     required this.icon,
     required this.title,
     this.subtitle,
@@ -936,6 +993,7 @@ class _EmptyState extends StatelessWidget {
     this.onReset,
   });
 
+  final bool useMascot;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -949,27 +1007,43 @@ class _EmptyState extends StatelessWidget {
     final colors = context.scenemaColors;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        padding: const EdgeInsets.fromLTRB(32, 20, 32, 44),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: colors.border),
+            if (useMascot)
+              Container(
+                width: 118,
+                height: 118,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Image.asset(
+                  'assets/images/mascots/lumi_clapperboard.png',
+                  fit: BoxFit.contain,
+                ),
+              )
+            else
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Icon(icon, size: 30, color: colors.textSecondary),
               ),
-              child: Icon(icon, size: 30, color: colors.textSecondary),
-            ),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: colors.textPrimary,
               ),
             ),
@@ -1013,6 +1087,7 @@ class _EmptyState extends StatelessWidget {
 
 class _AddEntryDashedCard extends StatelessWidget {
   const _AddEntryDashedCard({
+    super.key,
     required this.label,
     required this.onTap,
   });
@@ -1025,38 +1100,29 @@ class _AddEntryDashedCard extends StatelessWidget {
     final colors = context.scenemaColors;
     return CustomPaint(
       painter: _DashedRoundedRectPainter(
-        color: colors.border,
+        color: colors.primary.withValues(alpha: 0.45),
         radius: 12,
         strokeWidth: 1.25,
         dashWidth: 6,
         dashSpace: 4,
       ),
       child: Material(
-        color: colors.surface.withValues(alpha: 0.5),
+        color: colors.highlightContainer.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: colors.elevatedSurface,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 20,
-                    color: colors.primary,
-                  ),
+                Icon(
+                  Icons.add_rounded,
+                  size: 26,
+                  color: colors.primary,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 Text(
                   label,
                   textAlign: TextAlign.center,
@@ -1065,7 +1131,7 @@ class _AddEntryDashedCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
+                    color: colors.textPrimary,
                   ),
                 ),
               ],

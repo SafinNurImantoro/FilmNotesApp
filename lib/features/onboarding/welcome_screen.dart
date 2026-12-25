@@ -26,140 +26,167 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.35),
-                  radius: 0.95,
-                  colors: <Color>[
-                    colors.primary.withValues(alpha: 0.14),
-                    colors.background,
-                  ],
-                ),
-              ),
-            ),
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              colors.highlightContainer.withValues(alpha: 0.55),
+              colors.background,
+            ],
+            stops: const <double>[0.0, 0.55],
           ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: IntrinsicHeight(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 32,
-                        ),
-                        child: Column(
-                          children: <Widget>[
-                            const Spacer(flex: 2),
-                            Container(
-                              width: 88,
-                              height: 88,
-                              decoration: BoxDecoration(
-                                color: colors.elevatedSurface,
-                                borderRadius: BorderRadius.circular(24),
-                                border: Border.all(
-                                  color: colors.border,
-                                ),
-                                boxShadow: <BoxShadow>[
-                                  BoxShadow(
-                                    color: colors.primary.withValues(
-                                      alpha: 0.22,
-                                    ),
-                                    blurRadius: 32,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
-                              ),
-                              child: Icon(
-                                Icons.movie_creation_outlined,
-                                size: 42,
-                                color: colors.primary,
-                              ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 32,
+                      ),
+                      child: Column(
+                        children: <Widget>[
+                          const Spacer(flex: 2),
+                          Container(
+                            width: 196,
+                            height: 196,
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(28),
+                              border: Border.all(color: colors.border),
                             ),
-                            const SizedBox(height: 28),
-                            Text(
-                              l10n.welcomeTitle,
-                              textAlign: TextAlign.center,
+                            child: Image.asset(
+                              'assets/images/mascots/lumi_clapperboard.png',
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          Text.rich(
+                            TextSpan(
+                              text: l10n.welcomeTitle.endsWith('.')
+                                  ? l10n.welcomeTitle.substring(
+                                      0,
+                                      l10n.welcomeTitle.length - 1,
+                                    )
+                                  : l10n.welcomeTitle,
                               style: TextStyle(
                                 fontSize: 36,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: 2.0,
+                                letterSpacing: 1.4,
                                 color: colors.textPrimary,
                               ),
+                              children: <InlineSpan>[
+                                if (l10n.welcomeTitle.endsWith('.'))
+                                  TextSpan(
+                                    text: '.',
+                                    style: TextStyle(color: colors.primary),
+                                  ),
+                              ],
                             ),
-                            const SizedBox(height: 12),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Text(
-                                l10n.appTagline,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  height: 1.5,
-                                  color: colors.textSecondary,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 10),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: Text(
+                              l10n.appTagline,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 15,
+                                height: 1.5,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const Spacer(flex: 3),
+                          const SizedBox(height: 24),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                            ),
-                            const Spacer(flex: 3),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 52,
-                              child: ElevatedButton(
-                                onPressed: _isConnecting
-                                    ? null
-                                    : () {
-                                        ref
-                                            .read(
-                                              onboardingCompleteProvider
-                                                  .notifier,
-                                            )
-                                            .completeOnboarding();
-                                      },
-                                child: Text(l10n.welcomeStartWithoutAccount),
+                              onPressed: _isConnecting
+                                  ? null
+                                  : () {
+                                      ref
+                                          .read(
+                                            onboardingCompleteProvider.notifier,
+                                          )
+                                          .completeOnboarding();
+                                    },
+                              child: Text(
+                                l10n.welcomeStartWithoutAccount,
+                                textAlign: TextAlign.center,
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 52,
-                              child: OutlinedButton.icon(
-                                onPressed: _isConnecting
-                                    ? null
-                                    : () => _handleConnectDrive(context, l10n),
-                                icon: _isConnecting
-                                    ? SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: colors.primary,
-                                        ),
-                                      )
-                                    : const Icon(
-                                        Icons.cloud_outlined,
-                                        size: 20,
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: colors.surface,
+                                minimumSize: const Size.fromHeight(52),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 14,
+                                ),
+                                side: BorderSide(
+                                  color: colors.primary.withValues(alpha: 0.45),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              onPressed: _isConnecting
+                                  ? null
+                                  : () => _handleConnectDrive(context, l10n),
+                              icon: _isConnecting
+                                  ? SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: colors.primary,
                                       ),
-                                label: Text(l10n.welcomeConnectDrive),
+                                    )
+                                  : Icon(
+                                      Icons.cloud_outlined,
+                                      size: 20,
+                                      color: colors.primary,
+                                    ),
+                              label: Text(
+                                l10n.welcomeConnectDrive,
+                                textAlign: TextAlign.center,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }

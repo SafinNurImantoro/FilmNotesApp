@@ -181,6 +181,25 @@ void main() {
       );
       expect(find.text('Get Started (No Account)'), findsOneWidget);
       expect(find.text('Connect Google Drive'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  'assets/images/mascots/lumi_clapperboard.png',
+        ),
+        findsOneWidget,
+      );
+      // No 4 decorative pagination dots.
+      final dotCircles = find.byWidgetPredicate((w) {
+        if (w is! Container) return false;
+        final d = w.decoration;
+        return d is BoxDecoration &&
+            d.shape == BoxShape.circle &&
+            (w.constraints?.maxWidth ?? 0) <= 12;
+      });
+      expect(dotCircles, findsNothing);
 
       await tester.tap(find.text('Connect Google Drive'));
       await tester.pump();
@@ -252,30 +271,69 @@ void main() {
       expect(find.byType(MainShell), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Stats'), findsOneWidget);
+      expect(find.text('Tags'), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
+      expect(find.byKey(const Key('shell_add_button')), findsOneWidget);
+    });
+
+    testWidgets('renders_without_overflow_at_360dp_and_2x_text_scale',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final prefs = await createPrefs();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: buildTestOverrides(prefs),
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('id'),
+            localizationsDelegates: [
+              ...AppLocalizations.localizationsDelegates,
+              FlutterQuillLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!,
+            ),
+            home: const WelcomeScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
     });
   });
 
   group('MainShell', () {
-    testWidgets('switches between 3 tabs and preserves tab state with IndexedStack',
+    testWidgets(
+        'switches between 4 tabs, keeps state, and shows >=48dp diamond add button',
         (tester) async {
       final prefs = await createPrefs({'onboarding_complete': true});
+      var addCalls = 0;
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: buildTestOverrides(prefs),
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: AppTheme.light(),
             locale: const Locale('en'),
             localizationsDelegates: [
               ...AppLocalizations.localizationsDelegates,
               FlutterQuillLocalizations.delegate,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const MainShell(
-              homeTab: _StatefulCounterTab(label: 'Home Body'),
-              statsTab: Center(child: Text('Stats Body')),
-              settingsTab: Center(child: Text('Settings Body')),
+            home: MainShell(
+              homeTab: const _StatefulCounterTab(label: 'Home Body'),
+              statsTab: const Center(child: Text('Stats Body')),
+              tagsTab: const Center(child: Text('Tags Body')),
+              settingsTab: const Center(child: Text('Settings Body')),
+              onAddEntry: () => addCalls++,
             ),
           ),
         ),
@@ -284,6 +342,15 @@ void main() {
       expect(find.byType(IndexedStack), findsOneWidget);
       expect(find.text('Home Body: 0'), findsOneWidget);
 
+      final addFinder = find.byKey(const Key('shell_add_button'));
+      expect(addFinder, findsOneWidget);
+      final addSize = tester.getSize(addFinder);
+      expect(addSize.width, greaterThanOrEqualTo(48));
+      expect(addSize.height, greaterThanOrEqualTo(48));
+      await tester.tap(addFinder);
+      await tester.pump();
+      expect(addCalls, 1);
+
       await tester.tap(find.text('Increment'));
       await tester.pump();
       expect(find.text('Home Body: 1'), findsOneWidget);
@@ -291,6 +358,10 @@ void main() {
       await tester.tap(find.text('Stats'));
       await tester.pump();
       expect(find.text('Stats Body'), findsOneWidget);
+
+      await tester.tap(find.text('Tags'));
+      await tester.pump();
+      expect(find.text('Tags Body'), findsOneWidget);
 
       await tester.tap(find.text('Settings'));
       await tester.pump();
@@ -301,7 +372,8 @@ void main() {
       expect(find.text('Home Body: 1'), findsOneWidget);
     });
 
-    testWidgets('default placeholders render and switch cleanly across 3 tabs',
+    testWidgets(
+        'default tabs switch cleanly across 4 tabs without root back arrows',
         (tester) async {
       final prefs = await createPrefs({'onboarding_complete': true});
 
@@ -320,31 +392,66 @@ void main() {
       await waitForHomeDb(tester);
 
       expect(find.byType(MainShell), findsOneWidget);
-      final navBorderBox = tester.widget<DecoratedBox>(
-        find.ancestor(
-          of: find.byType(NavigationBar),
-          matching: find.byType(DecoratedBox),
-        ).first,
-      );
-      expect(navBorderBox.position, DecorationPosition.foreground);
-      expect(
-        navBorderBox.decoration,
-        BoxDecoration(
-          border: Border(top: BorderSide(color: ScenemaColors.light().border)),
-        ),
-      );
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
       expect(find.text('No entries yet'), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
 
       await tester.tap(find.text('Stats'));
       await tester.pump();
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 1);
       expect(find.text('Not enough data yet'), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+
+      await tester.tap(find.text('Tags'));
+      await waitForHomeDb(tester);
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 2);
+      expect(find.text('Action'), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
 
       await tester.tap(find.text('Settings'));
       await tester.pump();
-      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 2);
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 3);
       expect(find.text('About'), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+    });
+
+    testWidgets('shell bar renders without overflow at 360dp and 2.0x scale',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final prefs = await createPrefs({'onboarding_complete': true});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: buildTestOverrides(prefs),
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('en'),
+            localizationsDelegates: [
+              ...AppLocalizations.localizationsDelegates,
+              FlutterQuillLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: child!,
+            ),
+            home: const MainShell(
+              homeTab: SizedBox.shrink(),
+              statsTab: SizedBox.shrink(),
+              tagsTab: SizedBox.shrink(),
+              settingsTab: SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
     });
   });
 }

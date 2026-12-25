@@ -293,6 +293,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Belum ada review'), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Image &&
+                w.image is AssetImage &&
+                (w.image as AssetImage).assetName ==
+                    'assets/images/mascots/lumi_notes.png',
+          ),
+          findsOneWidget,
+        );
         expect(find.textContaining('Terakhir diubah:'), findsNothing);
         expect(find.byType(QuillEditor), findsNothing);
         expect(find.byType(QuillSimpleToolbar), findsNothing);

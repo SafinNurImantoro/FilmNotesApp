@@ -96,7 +96,19 @@ void main() {
     await waitForStats(tester);
 
     expect(find.text('Not enough data yet'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName ==
+                'assets/images/mascots/lumi_star.png',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(BackButton), findsNothing);
     expect(find.byType(BarChart), findsNothing);
+    expect(find.byType(PieChart), findsNothing);
 
     final mediaRepo = MediaRepository(emptyHarness.dbHelper);
     final tagRepo = TagRepository(emptyHarness.dbHelper);
@@ -170,6 +182,9 @@ void main() {
     expect(find.text('Average Rating'), findsOneWidget);
     expect(find.text('8.5'), findsOneWidget);
     expect(find.text('Status Distribution'), findsOneWidget);
+    expect(find.byType(PieChart), findsOneWidget);
+    final pieChart = tester.widget<PieChart>(find.byType(PieChart));
+    expect(pieChart.data.sections.length, 4);
     expect(find.textContaining('Upcoming'), findsOneWidget);
     expect(find.text('Top 5 Genres / Tags'), findsOneWidget);
     expect(
@@ -179,6 +194,11 @@ void main() {
     expect(find.text('Sci-Fi'), findsOneWidget);
     expect(find.text('Monthly Activity'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
+    final initialBarChart = tester.widget<BarChart>(find.byType(BarChart));
+    expect(
+      initialBarChart.data.barGroups.first.barRods.first.backDrawRodData.show,
+      isTrue,
+    );
 
     await tester.ensureVisible(find.text('12M'));
     final scrollable = find.byType(Scrollable).first;
@@ -300,5 +320,71 @@ void main() {
     expect(find.text('Aug'), findsNothing);
     expect(find.text('Oct'), findsNothing);
     expect(find.text('Dec'), findsNothing);
+  });
+
+  testWidgets('stats_screen_renders_without_overflow_at_360dp_and_2x_scale',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final harness = await buildHarness();
+    addTearDown(harness.dbHelper.close);
+    final mediaRepo = MediaRepository(harness.dbHelper);
+    final tagRepo = TagRepository(harness.dbHelper);
+    final nowMs = DateTime(2026, 3, 15).millisecondsSinceEpoch;
+
+    await tester.runAsync(() async {
+      final sciFi = await tagRepo.getOrCreateTag('Sci-Fi');
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'sc1',
+          mediaType: MediaType.movie,
+          title: 'Arrival',
+          watchStatus: WatchStatus.watched,
+          userRating: 9.0,
+          watchedDate: '2026-03-01',
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+        tagIds: <int>[sciFi.id],
+      );
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'sc2',
+          mediaType: MediaType.series,
+          title: 'Upcoming Show',
+          watchStatus: WatchStatus.upcoming,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+      );
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: harness.overrides,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('id'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!,
+          ),
+          home: const StatsScreen(),
+        ),
+      ),
+    );
+    await waitForStats(tester);
+
+    expect(find.byType(PieChart), findsOneWidget);
+    expect(find.byType(BarChart), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

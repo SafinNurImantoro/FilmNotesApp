@@ -87,21 +87,21 @@ class _MyNotesCardState extends State<MyNotesCard> {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: colors.border),
       ),
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 14),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             children: <Widget>[
               Icon(
-                Icons.edit_note_rounded,
+                Icons.rate_review_outlined,
                 size: 20,
                 color: colors.primary,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Flexible(
                 fit: FlexFit.loose,
                 child: Text(
@@ -110,7 +110,7 @@ class _MyNotesCardState extends State<MyNotesCard> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: colors.textPrimary,
                   ),
                 ),
@@ -134,12 +134,12 @@ class _MyNotesCardState extends State<MyNotesCard> {
                 key: const Key('notes_edit_button'),
                 tooltip: l10n.actionEdit,
                 onPressed: widget.onEdit,
-                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 padding: EdgeInsets.zero,
                 icon: Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: colors.textSecondary,
+                  color: colors.primary,
                 ),
               ),
             ],
@@ -147,12 +147,28 @@ class _MyNotesCardState extends State<MyNotesCard> {
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 6, 8, 0),
             child: _isEmpty
-                ? Text(
-                    l10n.notesEmpty,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: colors.textSecondary,
-                    ),
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        height: 82,
+                        child: Image.asset(
+                          'assets/images/mascots/lumi_notes.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.notesEmpty,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   )
                 : QuillEditor(
                     controller: _controller,
