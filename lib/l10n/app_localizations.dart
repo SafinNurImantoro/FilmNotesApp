@@ -173,6 +173,102 @@ abstract class AppLocalizations {
   /// **'Filter & Sort'**
   String get homeFilterSortTitle;
 
+  /// No description provided for @homeLongPressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press a poster to Edit, Favorite, or Delete.'**
+  String get homeLongPressHint;
+
+  /// No description provided for @entryDeletedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted \"{title}\"'**
+  String entryDeletedSnack(String title);
+
+  /// No description provided for @actionUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get actionUndo;
+
+  /// No description provided for @tutorialStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Movies & Series'**
+  String get tutorialStep1Title;
+
+  /// No description provided for @tutorialStep1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap this + button to search titles on TMDB automatically or add them manually.'**
+  String get tutorialStep1Body;
+
+  /// No description provided for @tutorialStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters & Upcoming'**
+  String get tutorialStep2Title;
+
+  /// No description provided for @tutorialStep2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by type, favorites, Upcoming, or tag. Tap Filter & Sort at the top right to sort and see the 4 status icons.'**
+  String get tutorialStep2Body;
+
+  /// No description provided for @tutorialStep3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Status Icons & Poster Actions'**
+  String get tutorialStep3Title;
+
+  /// No description provided for @tutorialStep3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press any poster to Edit, Favorite, or Delete — accidental deletes can be Undone. Open details to rate and read Reviews.'**
+  String get tutorialStep3Body;
+
+  /// No description provided for @tutorialStep4Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats, Tags & Settings'**
+  String get tutorialStep4Title;
+
+  /// No description provided for @tutorialStep4Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Track watch habits in Stats, organize genres in Tags, and customize theme colors, language, & Google Drive backup in Settings.'**
+  String get tutorialStep4Body;
+
+  /// No description provided for @tutorialNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get tutorialNext;
+
+  /// No description provided for @tutorialBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get tutorialBack;
+
+  /// No description provided for @tutorialDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get tutorialDone;
+
+  /// No description provided for @tutorialSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get tutorialSkip;
+
+  /// No description provided for @settingsReplayTutorial.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay Tutorial'**
+  String get settingsReplayTutorial;
+
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:

@@ -1712,4 +1712,40 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'review_editor_scrolls_above_soft_keyboard_when_focused',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(() {
+        tester.view.resetDevicePixelRatio();
+        tester.view.resetPhysicalSize();
+        tester.view.resetViewInsets();
+      });
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: const EntryFormScreen(),
+      );
+
+      final editorFinder = find.byType(QuillEditor);
+      await tester.ensureVisible(editorFinder);
+      await tester.tap(editorFinder);
+      await tester.pump();
+
+      // Simulate Android soft keyboard opening (320px tall).
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+
+      final editorRect = tester.getRect(editorFinder);
+      final viewportHeight =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final visibleBottom = viewportHeight - 320.0;
+      expect(editorRect.bottom, lessThanOrEqualTo(visibleBottom));
+      expect(editorRect.top, greaterThanOrEqualTo(56.0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

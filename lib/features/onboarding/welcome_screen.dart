@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/backup/backup_coordinator.dart';
@@ -67,6 +68,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             child: Image.asset(
                               'assets/images/mascots/lumi_clapperboard.png',
                               fit: BoxFit.contain,
+                              cacheWidth: AppImageCache.mascotHeroWidth,
                             ),
                           ),
                           const SizedBox(height: 28),

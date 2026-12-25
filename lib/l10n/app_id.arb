@@ -20,6 +20,29 @@
   "navTags": "Tag",
   "homeSubtitle": "Watch. Write. Remember.",
   "homeFilterSortTitle": "Filter & Urutkan",
+  "homeLongPressHint": "Tahan poster untuk Edit, Favorit, atau Hapus.",
+  "entryDeletedSnack": "\"{title}\" dihapus",
+  "@entryDeletedSnack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "actionUndo": "Urungkan",
+  "tutorialStep1Title": "Tambah Film & Series",
+  "tutorialStep1Body": "Ketuk tombol + ini untuk mencari judul otomatis dari TMDB atau mengisi secara manual.",
+  "tutorialStep2Title": "Filter & Segera Tayang",
+  "tutorialStep2Body": "Saring koleksi berdasarkan tipe, favorit, Segera Tayang, atau tag. Ketuk ikon Filter & Urutkan di kanan atas untuk mengurutkan & melihat arti 4 ikon status.",
+  "tutorialStep3Title": "Status & Aksi Cepat Poster",
+  "tutorialStep3Body": "Tahan poster untuk Edit, Favorit, atau Hapus — salah hapus bisa langsung di-Urungkan. Buka detail untuk memberi rating & membaca Review.",
+  "tutorialStep4Title": "Statistik, Tag & Pengaturan",
+  "tutorialStep4Body": "Cek ringkasan tontonan di Stats, kelola genre di Tag, serta ubah tema warna, bahasa, & backup Google Drive di Settings.",
+  "tutorialNext": "Lanjut",
+  "tutorialBack": "Kembali",
+  "tutorialDone": "Selesai",
+  "tutorialSkip": "Lewati",
+  "settingsReplayTutorial": "Ulangi Panduan",
   "searchHint": "Cari judul atau review...",
   "filterAll": "Semua",
   "filterMovie": "Film",

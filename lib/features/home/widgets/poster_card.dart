@@ -17,6 +17,7 @@ class PosterCard extends ConsumerWidget {
     required this.onEdit,
     required this.onToggleFavorite,
     required this.onDelete,
+    this.onLongPressOpened,
   });
 
   final MediaEntry entry;
@@ -24,11 +25,13 @@ class PosterCard extends ConsumerWidget {
   final VoidCallback onEdit;
   final VoidCallback onToggleFavorite;
   final VoidCallback onDelete;
+  final VoidCallback? onLongPressOpened;
 
   Future<void> _showActionSheet(
     BuildContext context,
     AppLocalizations l10n,
   ) async {
+    onLongPressOpened?.call();
     final sheetColors = context.scenemaColors;
     await showModalBottomSheet<void>(
       context: context,
@@ -175,7 +178,7 @@ class PosterCard extends ConsumerWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            _StatusIconBadge(
+                            StatusIconBadge(
                               key: ValueKey<String>(
                                 'poster_status_badge_${entry.id}',
                               ),
@@ -307,8 +310,8 @@ class _PosterPlaceholder extends StatelessWidget {
   }
 }
 
-class _StatusIconBadge extends StatelessWidget {
-  const _StatusIconBadge({
+class StatusIconBadge extends StatelessWidget {
+  const StatusIconBadge({
     super.key,
     required this.status,
     required this.l10n,

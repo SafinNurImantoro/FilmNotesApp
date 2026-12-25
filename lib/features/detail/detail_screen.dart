@@ -189,6 +189,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
         _isDeleted = true;
         _lastEntry = entry;
       },
+      onUndoRestored: () => recordLocalDataMutation(container),
     );
     if (!deleted) {
       return;
@@ -619,7 +620,6 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                   key: ValueKey<String>('my_notes_${entry.id}'),
                   initialDeltaJson: entry.notesDeltaJson,
                   initialPlainText: entry.notesPlainText,
-                  lastEditedMs: entry.notesUpdatedAt,
                   onEdit: () => _handleEdit(entry),
                 ),
               ],

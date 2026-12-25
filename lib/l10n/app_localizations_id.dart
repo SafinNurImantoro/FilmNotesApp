@@ -52,6 +52,61 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeFilterSortTitle => 'Filter & Urutkan';
 
   @override
+  String get homeLongPressHint =>
+      'Tahan poster untuk Edit, Favorit, atau Hapus.';
+
+  @override
+  String entryDeletedSnack(String title) {
+    return '\"$title\" dihapus';
+  }
+
+  @override
+  String get actionUndo => 'Urungkan';
+
+  @override
+  String get tutorialStep1Title => 'Tambah Film & Series';
+
+  @override
+  String get tutorialStep1Body =>
+      'Ketuk tombol + ini untuk mencari judul otomatis dari TMDB atau mengisi secara manual.';
+
+  @override
+  String get tutorialStep2Title => 'Filter & Segera Tayang';
+
+  @override
+  String get tutorialStep2Body =>
+      'Saring koleksi berdasarkan tipe, favorit, Segera Tayang, atau tag. Ketuk ikon Filter & Urutkan di kanan atas untuk mengurutkan & melihat arti 4 ikon status.';
+
+  @override
+  String get tutorialStep3Title => 'Status & Aksi Cepat Poster';
+
+  @override
+  String get tutorialStep3Body =>
+      'Tahan poster untuk Edit, Favorit, atau Hapus — salah hapus bisa langsung di-Urungkan. Buka detail untuk memberi rating & membaca Review.';
+
+  @override
+  String get tutorialStep4Title => 'Statistik, Tag & Pengaturan';
+
+  @override
+  String get tutorialStep4Body =>
+      'Cek ringkasan tontonan di Stats, kelola genre di Tag, serta ubah tema warna, bahasa, & backup Google Drive di Settings.';
+
+  @override
+  String get tutorialNext => 'Lanjut';
+
+  @override
+  String get tutorialBack => 'Kembali';
+
+  @override
+  String get tutorialDone => 'Selesai';
+
+  @override
+  String get tutorialSkip => 'Lewati';
+
+  @override
+  String get settingsReplayTutorial => 'Ulangi Panduan';
+
+  @override
   String get searchHint => 'Cari judul atau review...';
 
   @override

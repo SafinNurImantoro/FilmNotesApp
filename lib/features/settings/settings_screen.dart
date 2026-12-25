@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/backup/backup_coordinator.dart';
@@ -427,6 +428,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             child: Image.asset(
                               'assets/images/mascots/lumi_clapperboard.png',
                               fit: BoxFit.contain,
+                              cacheWidth: AppImageCache.mascotAvatarWidth,
                             ),
                           ),
                         ),
@@ -771,6 +773,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             builder: (_) => const ManageTagsScreen(),
                           ),
                         );
+                      },
+                    ),
+                    const Divider(),
+                    ListTile(
+                      key: const Key('settings_replay_tutorial'),
+                      leading: Icon(
+                        Icons.help_outline_rounded,
+                        color: colors.primary,
+                      ),
+                      title: Text(
+                        l10n.settingsReplayTutorial,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.textSecondary,
+                      ),
+                      onTap: () {
+                        ref
+                            .read(tutorialReplayCounterProvider.notifier)
+                            .state++;
                       },
                     ),
                     const Divider(),

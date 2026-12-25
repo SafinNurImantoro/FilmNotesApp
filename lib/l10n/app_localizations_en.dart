@@ -52,6 +52,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFilterSortTitle => 'Filter & Sort';
 
   @override
+  String get homeLongPressHint =>
+      'Long-press a poster to Edit, Favorite, or Delete.';
+
+  @override
+  String entryDeletedSnack(String title) {
+    return 'Deleted \"$title\"';
+  }
+
+  @override
+  String get actionUndo => 'Undo';
+
+  @override
+  String get tutorialStep1Title => 'Add Movies & Series';
+
+  @override
+  String get tutorialStep1Body =>
+      'Tap this + button to search titles on TMDB automatically or add them manually.';
+
+  @override
+  String get tutorialStep2Title => 'Filters & Upcoming';
+
+  @override
+  String get tutorialStep2Body =>
+      'Filter by type, favorites, Upcoming, or tag. Tap Filter & Sort at the top right to sort and see the 4 status icons.';
+
+  @override
+  String get tutorialStep3Title => 'Status Icons & Poster Actions';
+
+  @override
+  String get tutorialStep3Body =>
+      'Long-press any poster to Edit, Favorite, or Delete — accidental deletes can be Undone. Open details to rate and read Reviews.';
+
+  @override
+  String get tutorialStep4Title => 'Stats, Tags & Settings';
+
+  @override
+  String get tutorialStep4Body =>
+      'Track watch habits in Stats, organize genres in Tags, and customize theme colors, language, & Google Drive backup in Settings.';
+
+  @override
+  String get tutorialNext => 'Next';
+
+  @override
+  String get tutorialBack => 'Back';
+
+  @override
+  String get tutorialDone => 'Got it';
+
+  @override
+  String get tutorialSkip => 'Skip';
+
+  @override
+  String get settingsReplayTutorial => 'Replay Tutorial';
+
+  @override
   String get searchHint => 'Search titles or reviews...';
 
   @override

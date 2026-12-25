@@ -184,8 +184,9 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is Image &&
-            w.image is AssetImage &&
-            (w.image as AssetImage).assetName ==
+            w.image is ResizeImage &&
+            (w.image as ResizeImage).imageProvider is AssetImage &&
+            ((w.image as ResizeImage).imageProvider as AssetImage).assetName ==
                 'assets/images/mascots/lumi_clapperboard.png',
       ),
       findsNWidgets(2),
@@ -474,10 +475,17 @@ void main() {
     await waitForAsync(tester);
     expect(find.byType(PosterCard), findsNWidgets(4));
 
-    // Open header Filter & Sort sheet and select Lagi Nonton.
+    // Open header Filter & Sort sheet: displays 4 status icon badges as legend.
     final filterSortButton = find.byKey(const Key('home_filter_sort_button'));
     await tester.tap(filterSortButton);
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(StatusIconBadge),
+      ),
+      findsNWidgets(4),
+    );
     await tester.tap(
       find.descendant(
         of: find.byType(BottomSheet),
@@ -634,6 +642,13 @@ void main() {
       await tester.pump();
       expect(tappedEntry?.id, 'p1');
 
+      // Long-press hint appears while entries exist and disappears after dismissal.
+      expect(find.byKey(const Key('home_longpress_hint')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home_longpress_hint_dismiss')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home_longpress_hint')), findsNothing);
+      expect(prefs.getBool('home_longpress_hint_dismissed'), isTrue);
+
       final p1Card = find.byKey(const ValueKey<String>('p1'));
 
       // Long-press card opens action sheet -> Edit.
@@ -691,7 +706,7 @@ void main() {
       expect(posterFile.existsSync(), isTrue);
       expect(backdropFile.existsSync(), isTrue);
 
-      // Long-press card -> Delete -> Confirm removes entry & local image files.
+      // Long-press card -> Delete -> Confirm shows Undo SnackBar, Undo restores entry & files.
       await tester.longPress(p1Card);
       await tester.pumpAndSettle();
       await tester.tap(
@@ -707,6 +722,40 @@ void main() {
           matching: find.text('Hapus'),
         ),
       );
+      await waitForAsync(tester);
+
+      expect(await tester.runAsync(() => mediaRepo.getById('p1')), isNull);
+      expect(posterFile.existsSync(), isTrue);
+      expect(backdropFile.existsSync(), isTrue);
+      expect(find.text('Urungkan'), findsOneWidget);
+
+      await tester.tap(find.text('Urungkan'));
+      await waitForAsync(tester);
+      expect((await tester.runAsync(() => mediaRepo.getById('p1')))?.title, 'Dune Part Two');
+      expect(posterFile.existsSync(), isTrue);
+      expect(backdropFile.existsSync(), isTrue);
+
+      // Long-press card -> Delete -> Confirm, then expire SnackBar -> removes entry & local files.
+      await tester.longPress(find.byKey(const ValueKey<String>('p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Hapus'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Hapus'),
+        ),
+      );
+      await waitForAsync(tester);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(HomeScreen)),
+      ).hideCurrentSnackBar();
+      await tester.pumpAndSettle();
       await waitForAsync(tester);
 
       expect(await tester.runAsync(() => mediaRepo.getById('p1')), isNull);
@@ -895,6 +944,11 @@ void main() {
         matching: find.text('Hapus'),
       ),
     );
+    await waitForAsync(tester);
+    ScaffoldMessenger.of(
+      tester.element(find.byType(HomeScreen)),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
     await waitForAsync(tester);
 
     expect(tester.takeException(), isNull);

@@ -20,6 +20,29 @@
   "navTags": "Tags",
   "homeSubtitle": "Watch. Write. Remember.",
   "homeFilterSortTitle": "Filter & Sort",
+  "homeLongPressHint": "Long-press a poster to Edit, Favorite, or Delete.",
+  "entryDeletedSnack": "Deleted \"{title}\"",
+  "@entryDeletedSnack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "actionUndo": "Undo",
+  "tutorialStep1Title": "Add Movies & Series",
+  "tutorialStep1Body": "Tap this + button to search titles on TMDB automatically or add them manually.",
+  "tutorialStep2Title": "Filters & Upcoming",
+  "tutorialStep2Body": "Filter by type, favorites, Upcoming, or tag. Tap Filter & Sort at the top right to sort and see the 4 status icons.",
+  "tutorialStep3Title": "Status Icons & Poster Actions",
+  "tutorialStep3Body": "Long-press any poster to Edit, Favorite, or Delete — accidental deletes can be Undone. Open details to rate and read Reviews.",
+  "tutorialStep4Title": "Stats, Tags & Settings",
+  "tutorialStep4Body": "Track watch habits in Stats, organize genres in Tags, and customize theme colors, language, & Google Drive backup in Settings.",
+  "tutorialNext": "Next",
+  "tutorialBack": "Back",
+  "tutorialDone": "Got it",
+  "tutorialSkip": "Skip",
+  "settingsReplayTutorial": "Replay Tutorial",
   "searchHint": "Search titles or reviews...",
   "filterAll": "All",
   "filterMovie": "Movies",

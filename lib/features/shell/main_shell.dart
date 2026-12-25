@@ -12,6 +12,7 @@ import '../home/home_screen.dart';
 import '../settings/manage_tags_screen.dart';
 import '../settings/settings_screen.dart';
 import '../stats/stats_screen.dart';
+import 'widgets/scenema_tutorial_overlay.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({
@@ -37,6 +38,16 @@ class _MainShellState extends ConsumerState<MainShell>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
   final List<bool> _initializedTabs = <bool>[true, false, false, false];
+  final GlobalKey _addButtonKey = GlobalKey();
+  final GlobalKey _filterAreaKey = GlobalKey();
+  final GlobalKey _bottomBarKey = GlobalKey();
+  OverlayEntry? _tutorialEntry;
+
+  bool get _hasDefaultTabs =>
+      widget.homeTab == null &&
+      widget.statsTab == null &&
+      widget.tagsTab == null &&
+      widget.settingsTab == null;
 
   @override
   void initState() {
@@ -48,12 +59,85 @@ class _MainShellState extends ConsumerState<MainShell>
       }
       ref.read(backupCoordinatorProvider.notifier).init();
     });
+    if (_hasDefaultTabs && !ref.read(tutorialCompletedProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showTutorial();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _removeTutorialOverlay();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _removeTutorialOverlay() {
+    _tutorialEntry?.remove();
+    _tutorialEntry = null;
+  }
+
+  void _finishTutorial() {
+    _removeTutorialOverlay();
+    if (!mounted) {
+      return;
+    }
+    ref.read(tutorialCompletedProvider.notifier).setValue(true);
+  }
+
+  void _showTutorial() {
+    if (!mounted || _tutorialEntry != null) {
+      return;
+    }
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) {
+      return;
+    }
+
+    _tutorialEntry = OverlayEntry(
+      builder: (overlayContext) {
+        final l10n = AppLocalizations.of(overlayContext)!;
+        final steps = <TutorialStepData>[
+          TutorialStepData(
+            title: l10n.tutorialStep1Title,
+            body: l10n.tutorialStep1Body,
+            mascotAsset: 'assets/images/mascots/lumi_clapperboard.png',
+            targetKey: _addButtonKey,
+            targetBorderRadius: 18,
+          ),
+          TutorialStepData(
+            title: l10n.tutorialStep2Title,
+            body: l10n.tutorialStep2Body,
+            mascotAsset: 'assets/images/mascots/lumi_search.png',
+            targetKey: _filterAreaKey,
+            targetBorderRadius: 20,
+          ),
+          TutorialStepData(
+            title: l10n.tutorialStep3Title,
+            body: l10n.tutorialStep3Body,
+            mascotAsset: 'assets/images/mascots/lumi_tips.png',
+            showStatusLegend: true,
+          ),
+          TutorialStepData(
+            title: l10n.tutorialStep4Title,
+            body: l10n.tutorialStep4Body,
+            mascotAsset: 'assets/images/mascots/lumi_notes.png',
+            targetKey: _bottomBarKey,
+            targetBorderRadius: 16,
+          ),
+        ];
+
+        return ScenemaTutorialOverlay(
+          steps: steps,
+          onFinish: _finishTutorial,
+          onSkip: _finishTutorial,
+        );
+      },
+    );
+    overlay.insert(_tutorialEntry!);
   }
 
   @override
@@ -67,6 +151,12 @@ class _MainShellState extends ConsumerState<MainShell>
     } else if (state == AppLifecycleState.resumed) {
       coordinator.onAppResumed();
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
   }
 
   void _selectTab(int index) {
@@ -97,12 +187,28 @@ class _MainShellState extends ConsumerState<MainShell>
     final colors = context.scenemaColors;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
+    ref.listen<int>(tutorialReplayCounterProvider, (_, _) {
+      if (!mounted) {
+        return;
+      }
+      _removeTutorialOverlay();
+      setState(() {
+        _currentIndex = 0;
+        _initializedTabs[0] = true;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showTutorial();
+        }
+      });
+    });
+
     return Scaffold(
       backgroundColor: colors.background,
       body: IndexedStack(
         index: _currentIndex,
         children: <Widget>[
-          widget.homeTab ?? const HomeScreen(),
+          widget.homeTab ?? HomeScreen(filterAreaKey: _filterAreaKey),
           _initializedTabs[1]
               ? (widget.statsTab ?? StatsScreen(isActive: _currentIndex == 1))
               : const SizedBox.shrink(),
@@ -117,12 +223,16 @@ class _MainShellState extends ConsumerState<MainShell>
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: keyboardOpen
           ? null
-          : _DiamondAddButton(
-              key: const Key('shell_add_button'),
-              tooltip: l10n.homeAddEntry,
-              onPressed: _handleAddEntry,
+          : KeyedSubtree(
+              key: _addButtonKey,
+              child: _DiamondAddButton(
+                key: const Key('shell_add_button'),
+                tooltip: l10n.homeAddEntry,
+                onPressed: _handleAddEntry,
+              ),
             ),
       bottomNavigationBar: _ScenemaBottomBar(
+        key: _bottomBarKey,
         currentIndex: _currentIndex,
         onSelect: _selectTab,
         l10n: l10n,
@@ -194,6 +304,7 @@ class _DiamondAddButton extends StatelessWidget {
 
 class _ScenemaBottomBar extends StatelessWidget {
   const _ScenemaBottomBar({
+    super.key,
     required this.currentIndex,
     required this.onSelect,
     required this.l10n,

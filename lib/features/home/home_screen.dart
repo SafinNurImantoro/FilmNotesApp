@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_delete_entry.dart';
@@ -22,11 +23,13 @@ class HomeScreen extends ConsumerStatefulWidget {
     this.onAddEntry,
     this.onEditEntry,
     this.onEntryTap,
+    this.filterAreaKey,
   });
 
   final VoidCallback? onAddEntry;
   final ValueChanged<MediaEntry>? onEditEntry;
   final ValueChanged<MediaEntry>? onEntryTap;
+  final GlobalKey? filterAreaKey;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -34,10 +37,12 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const Duration _searchDebounceDuration = Duration(milliseconds: 300);
+  static const String _longPressHintPrefsKey = 'home_longpress_hint_dismissed';
 
   late final TextEditingController _searchController;
   Timer? _searchDebounce;
   bool _hasSearchText = false;
+  late bool _longPressHintDismissed;
 
   @override
   void initState() {
@@ -45,6 +50,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final initialQuery = ref.read(entryFilterProvider).query;
     _searchController = TextEditingController(text: initialQuery);
     _hasSearchText = initialQuery.isNotEmpty;
+    _longPressHintDismissed =
+        ref.read(sharedPreferencesProvider).getBool(_longPressHintPrefsKey) ??
+            false;
+  }
+
+  void _dismissLongPressHint() {
+    if (_longPressHintDismissed) {
+      return;
+    }
+    setState(() {
+      _longPressHintDismissed = true;
+    });
+    ref
+        .read(sharedPreferencesProvider)
+        .setBool(_longPressHintPrefsKey, true);
   }
 
   @override
@@ -168,6 +188,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       mediaRepository: mediaRepo,
       posterStorage: posterStorage,
       onError: _showNotice,
+      onUndoRestored: () => recordLocalDataMutation(container),
     );
     if (!deleted) {
       return;
@@ -239,6 +260,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 for (final (status, label) in statusOptions)
                   ListTile(
                     dense: true,
+                    leading: status == null
+                        ? SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: Icon(
+                              Icons.apps_rounded,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
+                          )
+                        : StatusIconBadge(status: status, l10n: l10n),
                     title: Text(
                       label,
                       style: TextStyle(
@@ -361,6 +393,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: Image.asset(
                         'assets/images/mascots/lumi_clapperboard.png',
                         fit: BoxFit.contain,
+                        cacheWidth: AppImageCache.mascotAvatarWidth,
                       ),
                     ),
                   ),
@@ -514,6 +547,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Container(
+                key: widget.filterAreaKey,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   color: colors.highlightContainer,
@@ -668,6 +702,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
             ),
+            if (!_longPressHintDismissed &&
+                (entriesAsync.value?.isNotEmpty ?? false))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _LongPressHintBanner(
+                  text: l10n.homeLongPressHint,
+                  onDismiss: _dismissLongPressHint,
+                ),
+              ),
             Expanded(
               child: _buildBody(
                 context: context,
@@ -786,6 +829,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onEdit: () => _handleEditEntry(entry),
               onToggleFavorite: () => _toggleFavorite(entry),
               onDelete: () => _confirmAndDelete(entry),
+              onLongPressOpened: _dismissLongPressHint,
             );
           },
         );
@@ -1024,6 +1068,7 @@ class _EmptyState extends StatelessWidget {
                 child: Image.asset(
                   'assets/images/mascots/lumi_clapperboard.png',
                   fit: BoxFit.contain,
+                  cacheWidth: AppImageCache.posterCardWidth,
                 ),
               )
             else
@@ -1080,6 +1125,62 @@ class _EmptyState extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LongPressHintBanner extends StatelessWidget {
+  const _LongPressHintBanner({
+    required this.text,
+    required this.onDismiss,
+  });
+
+  final String text;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
+    return Container(
+      key: const Key('home_longpress_hint'),
+      padding: const EdgeInsets.fromLTRB(12, 4, 2, 4),
+      decoration: BoxDecoration(
+        color: colors.highlightContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            Icons.touch_app_outlined,
+            size: 16,
+            color: colors.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('home_longpress_hint_dismiss'),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: onDismiss,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              Icons.close_rounded,
+              size: 16,
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }

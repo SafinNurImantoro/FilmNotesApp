@@ -100,8 +100,9 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is Image &&
-            w.image is AssetImage &&
-            (w.image as AssetImage).assetName ==
+            w.image is ResizeImage &&
+            (w.image as ResizeImage).imageProvider is AssetImage &&
+            ((w.image as ResizeImage).imageProvider as AssetImage).assetName ==
                 'assets/images/mascots/lumi_star.png',
       ),
       findsOneWidget,

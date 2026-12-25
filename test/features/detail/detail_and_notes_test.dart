@@ -156,7 +156,6 @@ void main() {
               child: MyNotesCard(
                 initialDeltaJson: '{invalid json',
                 initialPlainText: 'Fallback note',
-                lastEditedMs: null,
                 onEdit: () {},
               ),
             ),
@@ -179,7 +178,6 @@ void main() {
                 key: const ValueKey<String>('map_delta'),
                 initialDeltaJson: '{"ops":[{"insert":"bad"}]}',
                 initialPlainText: 'Map fallback',
-                lastEditedMs: null,
                 onEdit: () {},
               ),
             ),
@@ -203,7 +201,6 @@ void main() {
                 key: const ValueKey<String>('empty_list_delta'),
                 initialDeltaJson: '[]',
                 initialPlainText: 'Empty list fallback',
-                lastEditedMs: null,
                 onEdit: () {},
               ),
             ),
@@ -240,7 +237,6 @@ void main() {
                     <String, Object?>{'insert': '\n'},
                   ]),
                   initialPlainText: 'Unforgettable ending',
-                  lastEditedMs: null,
                   onEdit: () => editCalls++,
                 ),
               ),
@@ -282,8 +278,6 @@ void main() {
                 child: MyNotesCard(
                   initialDeltaJson: null,
                   initialPlainText: '   \n',
-                  lastEditedMs: DateTime(2026, 12, 21, 23, 46)
-                      .millisecondsSinceEpoch,
                   onEdit: () => editCalls++,
                 ),
               ),
@@ -297,8 +291,10 @@ void main() {
           find.byWidgetPredicate(
             (w) =>
                 w is Image &&
-                w.image is AssetImage &&
-                (w.image as AssetImage).assetName ==
+                w.image is ResizeImage &&
+                (w.image as ResizeImage).imageProvider is AssetImage &&
+                ((w.image as ResizeImage).imageProvider as AssetImage)
+                        .assetName ==
                     'assets/images/mascots/lumi_notes.png',
           ),
           findsOneWidget,
@@ -325,7 +321,6 @@ void main() {
                   key: const ValueKey<String>('my_notes_sync'),
                   initialDeltaJson: null,
                   initialPlainText: null,
-                  lastEditedMs: null,
                   onEdit: () {},
                 ),
               ),
@@ -345,8 +340,6 @@ void main() {
                     <String, Object?>{'insert': 'Updated note\n'},
                   ]),
                   initialPlainText: 'Updated note',
-                  lastEditedMs: DateTime(2026, 12, 25, 14, 30)
-                      .millisecondsSinceEpoch,
                   onEdit: () {},
                 ),
               ),
@@ -361,7 +354,8 @@ void main() {
           editor.controller.document.toPlainText().trimRight(),
           'Updated note',
         );
-        expect(find.text('Terakhir diubah: 25/12/2026 14:30'), findsOneWidget);
+        expect(find.text('Terakhir diubah: 25/12/2026 14:30'), findsNothing);
+        expect(find.textContaining('Terakhir diubah:'), findsNothing);
 
         // Clearing notes returns to the empty placeholder.
         await tester.pumpWidget(
@@ -372,7 +366,6 @@ void main() {
                   key: const ValueKey<String>('my_notes_sync'),
                   initialDeltaJson: null,
                   initialPlainText: null,
-                  lastEditedMs: null,
                   onEdit: () {},
                 ),
               ),
@@ -386,7 +379,7 @@ void main() {
     );
 
     testWidgets(
-      'my_notes_card_header_gives_status_label_expanded_right_aligned_space',
+      'my_notes_card_header_aligns_title_and_edit_button_without_timestamp',
       (tester) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(360, 800);
@@ -401,7 +394,6 @@ void main() {
                 child: MyNotesCard(
                   initialDeltaJson: null,
                   initialPlainText: 'Header layout note',
-                  lastEditedMs: DateTime(2026, 12, 21, 23, 46).millisecondsSinceEpoch,
                   onEdit: () {},
                 ),
               ),
@@ -411,37 +403,14 @@ void main() {
         await tester.pumpAndSettle();
 
         final titleFinder = find.text('Review');
-        final statusFinder = find.text('Terakhir diubah: 21/12/2026 23:46');
         final editButtonFinder = find.byKey(const Key('notes_edit_button'));
         expect(titleFinder, findsOneWidget);
-        expect(statusFinder, findsOneWidget);
+        expect(find.textContaining('Terakhir diubah:'), findsNothing);
         expect(editButtonFinder, findsOneWidget);
-
-        // Status label sits directly inside Expanded and uses right alignment.
-        final statusWidget = tester.widget<Text>(statusFinder);
-        expect(statusWidget.textAlign, TextAlign.right);
-        expect(statusWidget.maxLines, 1);
-        expect(statusWidget.overflow, TextOverflow.ellipsis);
         expect(
-          find.descendant(
-            of: find.byType(MyNotesCard),
-            matching: find.ancestor(
-              of: statusFinder,
-              matching: find.byType(Expanded),
-            ),
-          ),
-          findsOneWidget,
+          tester.getCenter(editButtonFinder).dx,
+          greaterThan(tester.getCenter(titleFinder).dx),
         );
-
-        final headerRow = find
-            .ancestor(of: titleFinder, matching: find.byType(Row))
-            .first;
-        final rowWidth = tester.getSize(headerRow).width;
-        final titleWidth = tester.getSize(titleFinder).width;
-        final statusWidth = tester.getSize(statusFinder).width;
-        final editWidth = tester.getSize(editButtonFinder).width;
-        expect(statusWidth, lessThan(rowWidth - titleWidth - editWidth));
-        expect(statusWidth, greaterThan(0));
       },
     );
   });
@@ -723,7 +692,16 @@ void main() {
 
         stillOnCaller = find.byKey(const Key('push_detail')).evaluate().isNotEmpty;
         expect(stillOnCaller, isTrue);
+        expect(find.text('Urungkan'), findsOneWidget);
         expect(await tester.runAsync(() => mediaRepo.getById('d1')), isNull);
+        // Poster files stay on disk until the Undo SnackBar closes.
+        expect(posterFile.existsSync(), isTrue);
+        expect(backdropFile.existsSync(), isTrue);
+        ScaffoldMessenger.of(
+          tester.element(find.byKey(const Key('push_detail'))),
+        ).hideCurrentSnackBar();
+        await tester.pumpAndSettle();
+        await waitForAsync(tester);
         expect(posterFile.existsSync(), isFalse);
         expect(backdropFile.existsSync(), isFalse);
         expect(tester.takeException(), isNull);

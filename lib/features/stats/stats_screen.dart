@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_image_cache.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/db/repositories/stats_repository.dart';
@@ -760,6 +761,7 @@ class _EmptyStatsCard extends StatelessWidget {
                 child: Image.asset(
                   'assets/images/mascots/lumi_star.png',
                   fit: BoxFit.contain,
+                  cacheWidth: AppImageCache.posterCardWidth,
                 ),
               ),
               const SizedBox(height: 14),

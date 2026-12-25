@@ -146,8 +146,9 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is Image &&
-            w.image is AssetImage &&
-            (w.image as AssetImage).assetName ==
+            w.image is ResizeImage &&
+            (w.image as ResizeImage).imageProvider is AssetImage &&
+            ((w.image as ResizeImage).imageProvider as AssetImage).assetName ==
                 'assets/images/mascots/lumi_clapperboard.png',
       ),
       findsOneWidget,
@@ -221,7 +222,10 @@ void main() {
   testWidgets('settings_language_selector_updates_locale_override_and_persists',
       (tester) async {
     final harness = await buildHarness(
-      prefsValues: <String, Object>{'onboarding_complete': true},
+      prefsValues: <String, Object>{
+        'onboarding_complete': true,
+        'tutorial_completed': true,
+      },
     );
     addTearDown(harness.dbHelper.close);
 

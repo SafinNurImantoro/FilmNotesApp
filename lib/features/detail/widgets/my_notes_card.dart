@@ -1,7 +1,7 @@
 import 'package:flutter_quill/flutter_quill.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/app_image_cache.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/notes_document_helper.dart';
 import '../../../l10n/app_localizations.dart';
@@ -11,13 +11,11 @@ class MyNotesCard extends StatefulWidget {
     super.key,
     required this.initialDeltaJson,
     required this.initialPlainText,
-    required this.lastEditedMs,
     required this.onEdit,
   });
 
   final String? initialDeltaJson;
   final String? initialPlainText;
-  final int? lastEditedMs;
   final VoidCallback onEdit;
 
   @override
@@ -25,8 +23,6 @@ class MyNotesCard extends StatefulWidget {
 }
 
 class _MyNotesCardState extends State<MyNotesCard> {
-  static final DateFormat _timestampFormat = DateFormat('dd/MM/yyyy HH:mm');
-
   late QuillController _controller;
   late final FocusNode _focusNode;
   late final ScrollController _scrollController;
@@ -79,10 +75,6 @@ class _MyNotesCardState extends State<MyNotesCard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colors = context.scenemaColors;
-    final editedMs = widget.lastEditedMs;
-    final formattedTimestamp = editedMs == null
-        ? null
-        : _timestampFormat.format(DateTime.fromMillisecondsSinceEpoch(editedMs));
 
     return Container(
       decoration: BoxDecoration(
@@ -102,8 +94,7 @@ class _MyNotesCardState extends State<MyNotesCard> {
                 color: colors.primary,
               ),
               const SizedBox(width: 8),
-              Flexible(
-                fit: FlexFit.loose,
+              Expanded(
                 child: Text(
                   l10n.notesTitle,
                   maxLines: 1,
@@ -114,21 +105,6 @@ class _MyNotesCardState extends State<MyNotesCard> {
                     color: colors.textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: (_isEmpty || formattedTimestamp == null)
-                    ? const SizedBox.shrink()
-                    : Text(
-                        l10n.notesLastEdited(formattedTimestamp),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: colors.textSecondary,
-                        ),
-                      ),
               ),
               IconButton(
                 key: const Key('notes_edit_button'),
@@ -156,6 +132,7 @@ class _MyNotesCardState extends State<MyNotesCard> {
                         child: Image.asset(
                           'assets/images/mascots/lumi_notes.png',
                           fit: BoxFit.contain,
+                          cacheWidth: AppImageCache.posterCardWidth,
                         ),
                       ),
                       const SizedBox(height: 8),

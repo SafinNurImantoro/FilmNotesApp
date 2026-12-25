@@ -14,6 +14,8 @@ class AppImageCache {
   static const int detailBackdropBlurWidth = 160;
   static const int tmdbSearchThumbWidth = 180;
   static const int formPickedPreviewWidth = 360;
+  static const int mascotAvatarWidth = 144;
+  static const int mascotHeroWidth = 480;
 
   static const int maxCacheBytes = 64 << 20; // 64 MB
   static const int maxCacheEntries = 120;

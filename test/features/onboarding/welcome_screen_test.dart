@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -185,8 +187,10 @@ void main() {
         find.byWidgetPredicate(
           (w) =>
               w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
+              w.image is ResizeImage &&
+              (w.image as ResizeImage).imageProvider is AssetImage &&
+              ((w.image as ResizeImage).imageProvider as AssetImage)
+                      .assetName ==
                   'assets/images/mascots/lumi_clapperboard.png',
         ),
         findsOneWidget,
@@ -375,7 +379,10 @@ void main() {
     testWidgets(
         'default tabs switch cleanly across 4 tabs without root back arrows',
         (tester) async {
-      final prefs = await createPrefs({'onboarding_complete': true});
+      final prefs = await createPrefs({
+        'onboarding_complete': true,
+        'tutorial_completed': true,
+      });
 
       await tester.pumpWidget(
         ProviderScope(
@@ -452,6 +459,57 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('clears imageCache when OS signals memory pressure',
+        (tester) async {
+      final prefs = await createPrefs({'onboarding_complete': true});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: buildTestOverrides(prefs),
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('en'),
+            localizationsDelegates: [
+              ...AppLocalizations.localizationsDelegates,
+              FlutterQuillLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const MainShell(
+              homeTab: SizedBox.shrink(),
+              statsTab: SizedBox.shrink(),
+              tagsTab: SizedBox.shrink(),
+              settingsTab: SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+
+      final imageCache = PaintingBinding.instance.imageCache;
+      final provider = MemoryImage(
+        // 1x1 transparent PNG.
+        Uint8List.fromList(<int>[
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+          0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+          0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+          0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+          0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+          0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+          0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+          0x42, 0x60, 0x82,
+        ]),
+      );
+      final completer = provider.resolve(ImageConfiguration.empty);
+      final listener = ImageStreamListener((_, _) {});
+      completer.addListener(listener);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      expect(imageCache.currentSize, greaterThan(0));
+
+      tester.binding.handleMemoryPressure();
+      await tester.pump();
+      expect(imageCache.currentSize, 0);
+      completer.removeListener(listener);
     });
   });
 }

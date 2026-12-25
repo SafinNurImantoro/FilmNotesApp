@@ -218,6 +218,17 @@ final onboardingCompleteProvider =
       return OnboardingNotifier(ref.watch(sharedPreferencesProvider));
     });
 
+final tutorialCompletedProvider =
+    StateNotifierProvider<BoolPrefNotifier, bool>((ref) {
+      return BoolPrefNotifier(
+        ref.watch(sharedPreferencesProvider),
+        prefsKey: 'tutorial_completed',
+        defaultValue: false,
+      );
+    });
+
+final tutorialReplayCounterProvider = StateProvider<int>((ref) => 0);
+
 class BoolPrefNotifier extends StateNotifier<bool> {
   BoolPrefNotifier(
     this._prefs, {

@@ -35,8 +35,11 @@ class EntryFormScreen extends ConsumerStatefulWidget {
   ConsumerState<EntryFormScreen> createState() => _EntryFormScreenState();
 }
 
-class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
+class _EntryFormScreenState extends ConsumerState<EntryFormScreen>
+    with WidgetsBindingObserver {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final GlobalKey _notesSectionKey = GlobalKey();
+  final ScrollController _formScrollController = ScrollController();
 
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
@@ -48,6 +51,8 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   late final ScrollController _notesScrollController;
   late final String? _initialNotesDeltaJson;
   late final String? _initialNotesPlainText;
+  double _lastBottomInset = 0;
+  int _lastNotesLength = 0;
 
   late MediaType _mediaType;
   late WatchStatus _watchStatus;
@@ -141,11 +146,19 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     final initialNotes = serializeQuillDocument(_notesController.document);
     _initialNotesDeltaJson = initialNotes.deltaJson;
     _initialNotesPlainText = initialNotes.plainText;
+    _lastNotesLength = _notesController.document.length;
+    WidgetsBinding.instance.addObserver(this);
+    _notesFocusNode.addListener(_onNotesFocusChanged);
+    _notesController.addListener(_onNotesChanged);
     _loadExistingTags();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _notesFocusNode.removeListener(_onNotesFocusChanged);
+    _notesController.removeListener(_onNotesChanged);
+    _formScrollController.dispose();
     _titleController.dispose();
     _yearController.dispose();
     _runtimeController.dispose();
@@ -155,6 +168,59 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     _notesFocusNode.dispose();
     _notesScrollController.dispose();
     super.dispose();
+  }
+
+  void _onNotesFocusChanged() {
+    if (_notesFocusNode.hasFocus) {
+      _scrollNotesAboveKeyboard();
+    }
+  }
+
+  void _onNotesChanged() {
+    final currentLength = _notesController.document.length;
+    final grew = currentLength > _lastNotesLength;
+    _lastNotesLength = currentLength;
+    if (grew && _notesFocusNode.hasFocus) {
+      _scrollNotesAboveKeyboard();
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) {
+      return;
+    }
+    final view = View.of(context);
+    final bottomInset = view.viewInsets.bottom / view.devicePixelRatio;
+    final keyboardGrowing = bottomInset > _lastBottomInset;
+    _lastBottomInset = bottomInset;
+    if (keyboardGrowing && _notesFocusNode.hasFocus) {
+      _scrollNotesAboveKeyboard();
+    }
+  }
+
+  void _scrollNotesAboveKeyboard() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_notesFocusNode.hasFocus) {
+        return;
+      }
+      final notesContext = _notesSectionKey.currentContext;
+      if (notesContext == null) {
+        return;
+      }
+      final box = notesContext.findRenderObject() as RenderBox?;
+      final viewportHeight = _formScrollController.hasClients
+          ? _formScrollController.position.viewportDimension
+          : 0.0;
+      final fitsInViewport =
+          box != null && viewportHeight > 0 && box.size.height <= viewportHeight;
+      Scrollable.ensureVisible(
+        notesContext,
+        alignment: fitsInViewport ? 0.0 : 1.0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   Future<void> _loadExistingTags() async {
@@ -698,6 +764,8 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
+            controller: _formScrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1031,13 +1099,19 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                _SectionLabel(l10n.notesTitle),
-                const SizedBox(height: 8),
-                NotesEditorField(
-                  controller: _notesController,
-                  focusNode: _notesFocusNode,
-                  scrollController: _notesScrollController,
-                  enabled: !_isSaving,
+                Column(
+                  key: _notesSectionKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _SectionLabel(l10n.notesTitle),
+                    const SizedBox(height: 8),
+                    NotesEditorField(
+                      controller: _notesController,
+                      focusNode: _notesFocusNode,
+                      scrollController: _notesScrollController,
+                      enabled: !_isSaving,
+                    ),
+                  ],
                 ),
               ],
             ),
