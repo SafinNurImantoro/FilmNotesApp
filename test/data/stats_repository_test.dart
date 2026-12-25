@@ -67,6 +67,7 @@ void main() {
     expect(summary.countWatched, 0);
     expect(summary.countWatching, 0);
     expect(summary.countWantToWatch, 0);
+    expect(summary.countUpcoming, 0);
     expect(summary.totalEntries, 0);
     expect(summary.isEmpty, isTrue);
     expect(summary.topTags, isEmpty);
@@ -174,6 +175,14 @@ void main() {
         notesPlainText: '   \n',
       ),
     );
+    await mediaRepository.upsertEntry(
+      makeEntry(
+        id: 'up1',
+        title: 'Upcoming Movie',
+        mediaType: MediaType.movie,
+        watchStatus: WatchStatus.upcoming,
+      ),
+    );
 
     final sixMonth = await statsRepository.computeStats(months: 6);
     expect(sixMonth.watchedMovies, 4);
@@ -182,7 +191,8 @@ void main() {
     expect(sixMonth.countWatched, 5);
     expect(sixMonth.countWatching, 1);
     expect(sixMonth.countWantToWatch, 1);
-    expect(sixMonth.totalEntries, 7);
+    expect(sixMonth.countUpcoming, 1);
+    expect(sixMonth.totalEntries, 8);
     expect(sixMonth.isEmpty, isFalse);
     // Ratings across ALL entries: (9 + 8 + 7 + 10 + 6) / 5 = 8.0
     expect(sixMonth.avgUserRating, closeTo(8.0, 1e-9));
@@ -298,5 +308,20 @@ void main() {
     expect(summary.totalWatched, 1);
     expect(summary.topTagsFallbackToAll, isFalse);
     expect(summary.topTags, const <TagStat>[TagStat(name: 'Sci-Fi', count: 1)]);
+  });
+
+  test('stats_is_not_empty_when_only_upcoming_entries_exist', () async {
+    await mediaRepository.upsertEntry(
+      makeEntry(
+        id: 'only-up',
+        title: 'Dune Messiah',
+        watchStatus: WatchStatus.upcoming,
+      ),
+    );
+
+    final summary = await statsRepository.computeStats(months: 6);
+    expect(summary.countUpcoming, 1);
+    expect(summary.totalEntries, 1);
+    expect(summary.isEmpty, isFalse);
   });
 }

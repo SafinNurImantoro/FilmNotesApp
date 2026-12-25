@@ -94,6 +94,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
           (WatchStatus.watched, l10n.statusWatched),
           (WatchStatus.watching, l10n.statusWatching),
           (WatchStatus.wantToWatch, l10n.statusWantToWatch),
+          (WatchStatus.upcoming, l10n.statusUpcoming),
         ];
 
         return SafeArea(
@@ -211,6 +212,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       WatchStatus.watched => l10n.statusWatched,
       WatchStatus.watching => l10n.statusWatching,
       WatchStatus.wantToWatch => l10n.statusWantToWatch,
+      WatchStatus.upcoming => l10n.statusUpcoming,
     };
   }
 

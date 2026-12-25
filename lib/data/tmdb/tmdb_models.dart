@@ -74,6 +74,7 @@ class TmdbDetails {
     required this.title,
     this.originalTitle,
     this.releaseYear,
+    this.releaseDate,
     this.runtimeMinutes,
     this.synopsis,
     this.tmdbRating,
@@ -82,17 +83,40 @@ class TmdbDetails {
     required this.canonicalTags,
   });
 
+  static final RegExp _isoDatePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
   final int tmdbId;
   final MediaType mediaType;
   final String title;
   final String? originalTitle;
   final int? releaseYear;
+  final String? releaseDate;
   final int? runtimeMinutes;
   final String? synopsis;
   final double? tmdbRating;
   final String? posterUrl;
   final String? backdropUrl;
   final List<String> canonicalTags;
+
+  /// Returns true only when [releaseDate] is a valid calendar date strictly
+  /// after [now] (compared by local calendar date, ignoring time of day).
+  bool isUpcomingRelease({DateTime? now}) {
+    final raw = releaseDate?.trim();
+    if (raw == null || raw.isEmpty) return false;
+    final match = _isoDatePattern.firstMatch(raw);
+    if (match == null) return false;
+    final year = int.tryParse(match.group(1)!);
+    final month = int.tryParse(match.group(2)!);
+    final day = int.tryParse(match.group(3)!);
+    if (year == null || month == null || day == null) return false;
+    final release = DateTime(year, month, day);
+    if (release.year != year || release.month != month || release.day != day) {
+      return false;
+    }
+    final clock = now ?? DateTime.now();
+    final today = DateTime(clock.year, clock.month, clock.day);
+    return release.isAfter(today);
+  }
 
   @override
   bool operator ==(Object other) {
@@ -103,6 +127,7 @@ class TmdbDetails {
         other.title == title &&
         other.originalTitle == originalTitle &&
         other.releaseYear == releaseYear &&
+        other.releaseDate == releaseDate &&
         other.runtimeMinutes == runtimeMinutes &&
         other.synopsis == synopsis &&
         other.tmdbRating == tmdbRating &&
@@ -118,6 +143,7 @@ class TmdbDetails {
         title,
         originalTitle,
         releaseYear,
+        releaseDate,
         runtimeMinutes,
         synopsis,
         tmdbRating,
@@ -130,10 +156,10 @@ class TmdbDetails {
   String toString() {
     return 'TmdbDetails(tmdbId: $tmdbId, mediaType: $mediaType, '
         'title: $title, originalTitle: $originalTitle, '
-        'releaseYear: $releaseYear, runtimeMinutes: $runtimeMinutes, '
-        'synopsis: $synopsis, tmdbRating: $tmdbRating, '
-        'posterUrl: $posterUrl, backdropUrl: $backdropUrl, '
-        'canonicalTags: $canonicalTags)';
+        'releaseYear: $releaseYear, releaseDate: $releaseDate, '
+        'runtimeMinutes: $runtimeMinutes, synopsis: $synopsis, '
+        'tmdbRating: $tmdbRating, posterUrl: $posterUrl, '
+        'backdropUrl: $backdropUrl, canonicalTags: $canonicalTags)';
   }
 }
 

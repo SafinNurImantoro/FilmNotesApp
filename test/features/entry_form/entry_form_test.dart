@@ -1561,4 +1561,55 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'prefill_from_future_tmdb_release_auto_selects_upcoming_status',
+    (tester) async {
+      const futurePrefill = TmdbDetails(
+        tmdbId: 999001,
+        mediaType: MediaType.movie,
+        title: 'Dune Messiah',
+        releaseYear: 2027,
+        releaseDate: '2027-12-18',
+        canonicalTags: <String>['Sci-Fi'],
+      );
+      MediaEntry? saved;
+
+      await pumpApp(
+        tester,
+        tmdbService: _FakeTmdbService(),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              key: const Key('open_future_prefill'),
+              onPressed: () async {
+                saved = await Navigator.of(context).push<MediaEntry>(
+                  MaterialPageRoute<MediaEntry>(
+                    builder: (_) => EntryFormScreen(
+                      prefillTmdb: futurePrefill,
+                      now: () => DateTime(2026, 12, 25),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_future_prefill')));
+      await waitForAsync(tester, maxTicks: 8);
+
+      final upcomingChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Segera Tayang'),
+      );
+      expect(upcomingChip.selected, isTrue);
+
+      await tester.tap(find.byKey(const Key('entry_save_button')));
+      await waitForAsync(tester, maxTicks: 15);
+      expect(saved?.watchStatus, WatchStatus.upcoming);
+      expect(saved?.watchedDate, isNull);
+    },
+  );
 }

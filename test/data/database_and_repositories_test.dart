@@ -255,6 +255,26 @@ void main() {
         ),
         tagIds: <int>[drama.id],
       );
+      final e5 = await mediaRepo.upsertEntry(
+        _makeEntry(
+          title: 'Dune Messiah',
+          mediaType: MediaType.movie,
+          watchStatus: WatchStatus.upcoming,
+          isFavorite: false,
+          userRating: null,
+          releaseYear: 2027,
+          createdAt: 5000,
+          updatedAt: 5000,
+        ),
+        tagIds: <int>[sciFi.id],
+      );
+
+      final upcomingOnly = await mediaRepo.queryEntries(
+        const EntryFilter(status: WatchStatus.upcoming),
+      );
+      expect(upcomingOnly.map((e) => e.id).toList(), <String>[e5.id]);
+      expect(WatchStatus.fromDbValue('upcoming'), WatchStatus.upcoming);
+      expect(upcomingOnly.first.watchedDate, isNull);
 
       // Query matches notes_plain_text and title
       final byNote = await mediaRepo.queryEntries(
@@ -284,6 +304,7 @@ void main() {
         const EntryFilter(sortOrder: SortOrder.newest),
       );
       expect(newest.map((e) => e.id).toList(), <String>[
+        e5.id,
         e4.id,
         e2.id,
         e3.id,
@@ -298,6 +319,7 @@ void main() {
         e1.id,
         e4.id,
         e2.id,
+        e5.id,
       ]);
 
       final titleAsc = await mediaRepo.queryEntries(
@@ -306,6 +328,7 @@ void main() {
       expect(titleAsc.map((e) => e.title).toList(), <String>[
         'Arrival',
         'Before Sunrise',
+        'Dune Messiah',
         'Interstellar',
         'Severance',
       ]);
@@ -314,6 +337,7 @@ void main() {
         const EntryFilter(sortOrder: SortOrder.yearDesc),
       );
       expect(yearDesc.map((e) => e.id).toList(), <String>[
+        e5.id,
         e2.id,
         e1.id,
         e4.id,

@@ -586,10 +586,30 @@ void main() {
         );
         expect(fetched?.isFavorite, isTrue);
 
-        // Change status via interactive status pill.
+        // Change status via interactive status pill to Segera Tayang, then Lagi Nonton.
         await tester.tap(find.byKey(const Key('detail_status_pill')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Lagi Nonton'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ListTile),
+            matching: find.text('Segera Tayang'),
+          ),
+        );
+        await waitForAsync(tester);
+        fetched = await tester.runAsync<MediaEntry?>(
+          () => mediaRepo.getById('d1'),
+        );
+        expect(fetched?.watchStatus, WatchStatus.upcoming);
+        expect(find.text('Segera Tayang'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('detail_status_pill')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ListTile),
+            matching: find.text('Lagi Nonton'),
+          ),
+        );
         await waitForAsync(tester);
         fetched = await tester.runAsync<MediaEntry?>(
           () => mediaRepo.getById('d1'),

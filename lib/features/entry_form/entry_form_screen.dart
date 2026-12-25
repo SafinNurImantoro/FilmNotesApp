@@ -23,11 +23,13 @@ class EntryFormScreen extends ConsumerStatefulWidget {
     this.existingEntry,
     this.prefillTmdb,
     this.pickPosterBytes,
+    this.now,
   });
 
   final MediaEntry? existingEntry;
   final TmdbDetails? prefillTmdb;
   final Future<Uint8List?> Function()? pickPosterBytes;
+  final DateTime Function()? now;
 
   @override
   ConsumerState<EntryFormScreen> createState() => _EntryFormScreenState();
@@ -98,7 +100,9 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       );
       _synopsisController = TextEditingController(text: prefill.synopsis ?? '');
       _mediaType = prefill.mediaType;
-      _watchStatus = WatchStatus.watched;
+      _watchStatus = prefill.isUpcomingRelease(now: widget.now?.call())
+          ? WatchStatus.upcoming
+          : WatchStatus.watched;
       _userRating = null;
       _watchedDate = null;
       for (final tagName in prefill.canonicalTags) {
@@ -794,6 +798,15 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                           ? null
                           : (_) => setState(() {
                               _watchStatus = WatchStatus.wantToWatch;
+                            }),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.statusUpcoming),
+                      selected: _watchStatus == WatchStatus.upcoming,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() {
+                              _watchStatus = WatchStatus.upcoming;
                             }),
                     ),
                   ],

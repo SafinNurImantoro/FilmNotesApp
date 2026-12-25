@@ -9,6 +9,10 @@ class AppColors {
   static const Color border = Color(0xFF2C2640);
   static const Color primary = Color(0xFF6C5CE7);
   static const Color ratingStar = Color(0xFFF5C518);
+  static const Color statusWatched = primary;
+  static const Color statusWatching = ratingStar;
+  static const Color statusWantToWatch = Color(0xFF7B7499);
+  static const Color statusUpcoming = Color(0xFF00B894);
   static const Color textPrimary = Color(0xFFF4F3F8);
   static const Color textSecondary = Color(0xFF9E99B5);
 }

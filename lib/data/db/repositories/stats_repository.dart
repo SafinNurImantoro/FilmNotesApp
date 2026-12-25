@@ -58,6 +58,7 @@ class StatsSummary {
     required this.countWatched,
     required this.countWatching,
     required this.countWantToWatch,
+    required this.countUpcoming,
     required this.topTags,
     required this.topTagsFallbackToAll,
     required this.monthlyCounts,
@@ -72,11 +73,13 @@ class StatsSummary {
   final int countWatched;
   final int countWatching;
   final int countWantToWatch;
+  final int countUpcoming;
   final List<TagStat> topTags;
   final bool topTagsFallbackToAll;
   final List<MonthlyWatchCount> monthlyCounts;
 
-  int get totalEntries => countWatched + countWatching + countWantToWatch;
+  int get totalEntries =>
+      countWatched + countWatching + countWantToWatch + countUpcoming;
 
   bool get isEmpty => totalEntries == 0;
 
@@ -93,6 +96,7 @@ class StatsSummary {
         other.countWatched == countWatched &&
         other.countWatching == countWatching &&
         other.countWantToWatch == countWantToWatch &&
+        other.countUpcoming == countUpcoming &&
         other.topTagsFallbackToAll == topTagsFallbackToAll &&
         _listsEqual(other.topTags, topTags) &&
         _listsEqual(other.monthlyCounts, monthlyCounts);
@@ -109,6 +113,7 @@ class StatsSummary {
         countWatched,
         countWatching,
         countWantToWatch,
+        countUpcoming,
         topTagsFallbackToAll,
         Object.hashAll(topTags),
         Object.hashAll(monthlyCounts),
@@ -126,6 +131,7 @@ class StatsSummary {
         'countWatched: $countWatched, '
         'countWatching: $countWatching, '
         'countWantToWatch: $countWantToWatch, '
+        'countUpcoming: $countUpcoming, '
         'topTags: $topTags, '
         'topTagsFallbackToAll: $topTagsFallbackToAll, '
         'monthlyCounts: $monthlyCounts)';
@@ -159,6 +165,7 @@ class StatsRepository {
         COALESCE(SUM(CASE WHEN watch_status = 'watched' THEN 1 ELSE 0 END), 0) AS count_watched,
         COALESCE(SUM(CASE WHEN watch_status = 'watching' THEN 1 ELSE 0 END), 0) AS count_watching,
         COALESCE(SUM(CASE WHEN watch_status = 'want_to_watch' THEN 1 ELSE 0 END), 0) AS count_want_to_watch,
+        COALESCE(SUM(CASE WHEN watch_status = 'upcoming' THEN 1 ELSE 0 END), 0) AS count_upcoming,
         AVG(user_rating) AS avg_user_rating,
         COALESCE(SUM(CASE WHEN is_favorite = 1 THEN 1 ELSE 0 END), 0) AS total_favorites,
         COALESCE(SUM(CASE WHEN TRIM(REPLACE(REPLACE(COALESCE(notes_plain_text, ''), CHAR(10), ''), CHAR(13), '')) != '' THEN 1 ELSE 0 END), 0) AS total_with_notes
@@ -171,6 +178,7 @@ class StatsRepository {
     final countWatched = _asInt(row['count_watched']);
     final countWatching = _asInt(row['count_watching']);
     final countWantToWatch = _asInt(row['count_want_to_watch']);
+    final countUpcoming = _asInt(row['count_upcoming']);
     final avgUserRating = (row['avg_user_rating'] as num?)?.toDouble();
     final totalFavorites = _asInt(row['total_favorites']);
     final totalWithNotes = _asInt(row['total_with_notes']);
@@ -263,6 +271,7 @@ class StatsRepository {
       countWatched: countWatched,
       countWatching: countWatching,
       countWantToWatch: countWantToWatch,
+      countUpcoming: countUpcoming,
       topTags: topTags,
       topTagsFallbackToAll: topTagsFallbackToAll,
       monthlyCounts: monthlyCounts,

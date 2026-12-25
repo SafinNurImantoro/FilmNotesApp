@@ -190,6 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           (WatchStatus.watched, l10n.statusWatched),
           (WatchStatus.watching, l10n.statusWatching),
           (WatchStatus.wantToWatch, l10n.statusWantToWatch),
+          (WatchStatus.upcoming, l10n.statusUpcoming),
         ];
 
         return SafeArea(
@@ -381,6 +382,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onTap: () => ref
                         .read(entryFilterProvider.notifier)
                         .toggleFavoriteOnly(),
+                  ),
+                  const SizedBox(width: 6),
+                  _FilterPill(
+                    key: const Key('home_upcoming_filter'),
+                    label: l10n.statusUpcoming,
+                    icon: Icons.schedule_rounded,
+                    selected: filter.status == WatchStatus.upcoming,
+                    onTap: () => ref
+                        .read(entryFilterProvider.notifier)
+                        .toggleUpcoming(),
                   ),
                   const SizedBox(width: 6),
                   _FilterPill(
@@ -650,6 +661,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       WatchStatus.watched => l10n.statusWatched,
       WatchStatus.watching => l10n.statusWatching,
       WatchStatus.wantToWatch => l10n.statusWantToWatch,
+      WatchStatus.upcoming => l10n.statusUpcoming,
     };
   }
 }

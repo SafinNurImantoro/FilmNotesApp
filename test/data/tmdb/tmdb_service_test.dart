@@ -281,6 +281,7 @@ void main() {
             title: 'Spirited Away',
             originalTitle: '千と千尋の神隠し',
             releaseYear: 2001,
+            releaseDate: '2001-07-20',
             runtimeMinutes: 125,
             synopsis: 'A young girl enters a world of spirits.',
             tmdbRating: 8.5,
@@ -467,6 +468,25 @@ void main() {
         'https://image.tmdb.org/t/p/w500/poster.jpg',
       );
       expect(result, isNull);
+    });
+
+    test('TmdbDetails isUpcomingRelease strictly checks future YYYY-MM-DD', () {
+      final now = DateTime(2026, 12, 25, 14, 0);
+      TmdbDetails build(String? date) => TmdbDetails(
+        tmdbId: 1,
+        mediaType: MediaType.movie,
+        title: 'Test',
+        releaseDate: date,
+        canonicalTags: const <String>[],
+      );
+
+      expect(build('2026-12-26').isUpcomingRelease(now: now), isTrue);
+      expect(build('2027-05-01').isUpcomingRelease(now: now), isTrue);
+      expect(build('2026-12-25').isUpcomingRelease(now: now), isFalse);
+      expect(build('2026-12-24').isUpcomingRelease(now: now), isFalse);
+      expect(build(null).isUpcomingRelease(now: now), isFalse);
+      expect(build('2027').isUpcomingRelease(now: now), isFalse);
+      expect(build('2027-02-30').isUpcomingRelease(now: now), isFalse);
     });
 
     test('downloadImage returns bytes on 200 and null on blank or non-200', () async {

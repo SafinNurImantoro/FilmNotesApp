@@ -25,7 +25,8 @@ enum MediaType {
 enum WatchStatus {
   wantToWatch('want_to_watch'),
   watching('watching'),
-  watched('watched');
+  watched('watched'),
+  upcoming('upcoming');
 
   const WatchStatus(this.dbValue);
 

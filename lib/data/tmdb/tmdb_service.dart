@@ -144,14 +144,17 @@ class TmdbService {
     final genreIds = _parseGenreIds(payload['genres']);
     final originCountries = _parseOriginCountries(payload);
 
+    final rawReleaseDate = _normalizeOptionalString(
+      isMovie ? payload['release_date'] : payload['first_air_date'],
+    );
+
     return TmdbDetails(
       tmdbId: _parseInt(payload['id']) ?? tmdbId,
       mediaType: type,
       title: title,
       originalTitle: originalTitle,
-      releaseYear: _parseReleaseYear(
-        isMovie ? payload['release_date'] : payload['first_air_date'],
-      ),
+      releaseYear: _parseReleaseYear(rawReleaseDate),
+      releaseDate: rawReleaseDate,
       runtimeMinutes: _parseRuntimeMinutes(payload, isMovie: isMovie),
       synopsis: synopsis,
       tmdbRating: _parseRating(payload['vote_average']),

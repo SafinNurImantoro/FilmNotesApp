@@ -424,28 +424,102 @@ void main() {
           createdAt: 3000,
         ),
       );
+      await mediaRepo.upsertEntry(
+        _makeEntry(
+          id: 'st-up',
+          title: 'Omega',
+          watchStatus: WatchStatus.upcoming,
+          userRating: null,
+          releaseYear: 2027,
+          createdAt: 4000,
+        ),
+      );
     });
 
     await pumpHomeScreen(tester);
 
-    // Open status sheet and select Lagi Nonton.
+    // Every PosterCard shows its watch status badge.
+    expect(
+      find.byKey(const ValueKey<String>('poster_status_badge_st-alpha')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('poster_status_badge_st-gamma')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('poster_status_badge_st-beta')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('poster_status_badge_st-up')),
+      findsOneWidget,
+    );
+
+    // Quick Upcoming pill toggles Upcoming filter and syncs with Status dropdown.
+    final upcomingPill = find.byKey(const Key('home_upcoming_filter'));
+    await tester.ensureVisible(upcomingPill);
+    await tester.tap(upcomingPill);
+    await waitForAsync(tester);
+    expect(find.byType(PosterCard), findsOneWidget);
+    expect(find.text('Omega'), findsOneWidget);
+
     final statusButton = find.byKey(const Key('home_status_filter'));
+    expect(
+      find.descendant(of: statusButton, matching: find.text('Segera Tayang')),
+      findsOneWidget,
+    );
+
+    // Tap quick Upcoming pill again to clear filter.
+    await tester.tap(upcomingPill);
+    await waitForAsync(tester);
+    expect(find.byType(PosterCard), findsNWidgets(4));
+
+    // Open status sheet and select Lagi Nonton.
     await tester.ensureVisible(statusButton);
     await tester.tap(statusButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lagi Nonton'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Lagi Nonton'),
+      ),
+    );
     await waitForAsync(tester);
 
     expect(find.byType(PosterCard), findsOneWidget);
     expect(find.text('Gamma'), findsOneWidget);
 
+    // Open status sheet and select Segera Tayang -> syncs quick pill.
+    await tester.ensureVisible(statusButton);
+    await tester.tap(statusButton);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Segera Tayang'),
+      ),
+    );
+    await waitForAsync(tester);
+    expect(find.byType(PosterCard), findsOneWidget);
+    expect(find.text('Omega'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    expect(container.read(entryFilterProvider).status, WatchStatus.upcoming);
+
     // Reset back to Semua Status.
     await tester.ensureVisible(statusButton);
     await tester.tap(statusButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Semua Status'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Semua Status'),
+      ),
+    );
     await waitForAsync(tester);
-    expect(find.byType(PosterCard), findsNWidgets(3));
+    expect(find.byType(PosterCard), findsNWidgets(4));
 
     List<String> renderedTitles() {
       return tester
@@ -454,33 +528,33 @@ void main() {
           .toList();
     }
 
-    // Default sort: newest (createdAt DESC) -> Beta, Gamma, Alpha.
-    expect(renderedTitles(), <String>['Beta', 'Gamma', 'Alpha']);
+    // Default sort: newest (createdAt DESC) -> Omega, Beta, Gamma, Alpha.
+    expect(renderedTitles(), <String>['Omega', 'Beta', 'Gamma', 'Alpha']);
 
-    // Sort by highest rating -> Gamma (9.5), Alpha (7.0), Beta (null).
+    // Sort by highest rating -> Gamma (9.5), Alpha (7.0), Beta/Omega (null, title asc).
     final sortButton = find.byKey(const Key('home_sort_menu'));
     await tester.ensureVisible(sortButton);
     await tester.tap(sortButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rating Tertinggi'));
     await waitForAsync(tester);
-    expect(renderedTitles(), <String>['Gamma', 'Alpha', 'Beta']);
+    expect(renderedTitles(), <String>['Gamma', 'Alpha', 'Beta', 'Omega']);
 
-    // Sort by title A-Z -> Alpha, Beta, Gamma.
+    // Sort by title A-Z -> Alpha, Beta, Gamma, Omega.
     await tester.ensureVisible(sortButton);
     await tester.tap(sortButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Judul A–Z'));
     await waitForAsync(tester);
-    expect(renderedTitles(), <String>['Alpha', 'Beta', 'Gamma']);
+    expect(renderedTitles(), <String>['Alpha', 'Beta', 'Gamma', 'Omega']);
 
-    // Sort by release year -> Gamma (2024), Beta (2020), Alpha (2010).
+    // Sort by release year -> Omega (2027), Gamma (2024), Beta (2020), Alpha (2010).
     await tester.ensureVisible(sortButton);
     await tester.tap(sortButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tahun Rilis'));
     await waitForAsync(tester);
-    expect(renderedTitles(), <String>['Gamma', 'Beta', 'Alpha']);
+    expect(renderedTitles(), <String>['Omega', 'Gamma', 'Beta', 'Alpha']);
   });
 
   testWidgets(
@@ -716,6 +790,7 @@ void main() {
           title: 'Oppenheimer',
           releaseYear: 2023,
           userRating: 8.5,
+          watchStatus: WatchStatus.upcoming,
           createdAt: 2000,
         ),
       );
@@ -725,6 +800,7 @@ void main() {
           title: 'Past Lives',
           releaseYear: 2023,
           userRating: 9.0,
+          watchStatus: WatchStatus.wantToWatch,
           createdAt: 1000,
         ),
       );

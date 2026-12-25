@@ -40,6 +40,12 @@ class EntryFilterNotifier extends StateNotifier<EntryFilter> {
     state = state.copyWith(status: status);
   }
 
+  void toggleUpcoming() {
+    setStatus(
+      state.status == WatchStatus.upcoming ? null : WatchStatus.upcoming,
+    );
+  }
+
   void selectTag(int? tagId) {
     final nextTagId = state.tagId == tagId ? null : tagId;
     if (state.tagId == nextTagId) {

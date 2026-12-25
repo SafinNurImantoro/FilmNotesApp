@@ -29,7 +29,6 @@ class StatsScreen extends ConsumerStatefulWidget {
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   static const Color _favoritesAccent = Color(0xFFFF6B81);
-  static const Color _wantToWatchColor = Color(0xFF5A5473);
 
   int _selectedMonths = 6;
   StatsSummary? _cachedSummary;
@@ -217,17 +216,24 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   if (summary.countWatched > 0)
                     Expanded(
                       flex: summary.countWatched,
-                      child: const ColoredBox(color: AppColors.primary),
+                      child: const ColoredBox(color: AppColors.statusWatched),
                     ),
                   if (summary.countWatching > 0)
                     Expanded(
                       flex: summary.countWatching,
-                      child: const ColoredBox(color: AppColors.ratingStar),
+                      child: const ColoredBox(color: AppColors.statusWatching),
                     ),
                   if (summary.countWantToWatch > 0)
                     Expanded(
                       flex: summary.countWantToWatch,
-                      child: const ColoredBox(color: _wantToWatchColor),
+                      child: const ColoredBox(
+                        color: AppColors.statusWantToWatch,
+                      ),
+                    ),
+                  if (summary.countUpcoming > 0)
+                    Expanded(
+                      flex: summary.countUpcoming,
+                      child: const ColoredBox(color: AppColors.statusUpcoming),
                     ),
                 ],
               ),
@@ -239,19 +245,24 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             runSpacing: 8,
             children: <Widget>[
               _LegendItem(
-                color: AppColors.primary,
+                color: AppColors.statusWatched,
                 label: l10n.statusWatched,
                 count: summary.countWatched,
               ),
               _LegendItem(
-                color: AppColors.ratingStar,
+                color: AppColors.statusWatching,
                 label: l10n.statusWatching,
                 count: summary.countWatching,
               ),
               _LegendItem(
-                color: _wantToWatchColor,
+                color: AppColors.statusWantToWatch,
                 label: l10n.statusWantToWatch,
                 count: summary.countWantToWatch,
+              ),
+              _LegendItem(
+                color: AppColors.statusUpcoming,
+                label: l10n.statusUpcoming,
+                count: summary.countUpcoming,
               ),
             ],
           ),

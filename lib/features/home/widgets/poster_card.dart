@@ -96,6 +96,21 @@ class PosterCard extends ConsumerWidget {
                         onDelete: onDelete,
                       ),
                     ),
+                    Positioned(
+                      left: 6,
+                      right: 6,
+                      bottom: 6,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: _StatusBadge(
+                          key: ValueKey<String>(
+                            'poster_status_badge_${entry.id}',
+                          ),
+                          status: entry.watchStatus,
+                          l10n: l10n,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -217,6 +232,66 @@ class _PosterPlaceholder extends StatelessWidget {
           size: 30,
           color: AppColors.textSecondary,
         ),
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({
+    super.key,
+    required this.status,
+    required this.l10n,
+  });
+
+  final WatchStatus status;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      WatchStatus.watched => (l10n.statusWatched, AppColors.statusWatched),
+      WatchStatus.watching => (l10n.statusWatching, AppColors.statusWatching),
+      WatchStatus.wantToWatch => (
+          l10n.statusWantToWatch,
+          AppColors.statusWantToWatch,
+        ),
+      WatchStatus.upcoming => (l10n.statusUpcoming, AppColors.statusUpcoming),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: AppColors.background.withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.85)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                height: 1.15,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

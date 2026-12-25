@@ -146,6 +146,16 @@ void main() {
           updatedAt: nowMs,
         ),
       );
+      await mediaRepo.upsertEntry(
+        MediaEntry(
+          id: 'e4',
+          mediaType: MediaType.movie,
+          title: 'Future Film',
+          watchStatus: WatchStatus.upcoming,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        ),
+      );
     });
 
     final container = ProviderScope.containerOf(
@@ -160,6 +170,7 @@ void main() {
     expect(find.text('Average Rating'), findsOneWidget);
     expect(find.text('8.5'), findsOneWidget);
     expect(find.text('Status Distribution'), findsOneWidget);
+    expect(find.textContaining('Upcoming'), findsOneWidget);
     expect(find.text('Top 5 Genres / Tags'), findsOneWidget);
     expect(
       find.text('Based on all entries (no watched entries yet)'),
