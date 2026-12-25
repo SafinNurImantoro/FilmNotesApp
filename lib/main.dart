@@ -55,11 +55,15 @@ class ScenemaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final localeOverride = ref.watch(localeOverrideProvider);
     final onboardingComplete = ref.watch(onboardingCompleteProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final seedColor = ref.watch(themeSeedColorProvider);
 
     return MaterialApp(
       title: 'Scenema',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
+      theme: AppTheme.light(seedColor: seedColor),
+      darkTheme: AppTheme.dark(seedColor: seedColor),
+      themeMode: themeMode,
       locale: localeOverride,
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         ...AppLocalizations.localizationsDelegates,

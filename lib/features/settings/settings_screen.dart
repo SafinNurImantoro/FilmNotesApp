@@ -8,6 +8,7 @@ import '../../data/backup/backup_models.dart';
 import '../../data/backup/cloud_backup_client.dart';
 import '../../l10n/app_localizations.dart';
 import 'manage_tags_screen.dart';
+import 'widgets/appearance_section.dart';
 import 'widgets/drive_conflict_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -43,13 +44,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required int entryCount,
   }) async {
     final date = formatBackupDate(context, createdAtMs);
+    final colors = context.scenemaColors;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: colors.border),
         ),
         title: Text(l10n.backupRestoreConfirmTitle),
         content: Text(l10n.backupRestoreConfirmBody(date, entryCount)),
@@ -99,13 +101,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           return;
         }
         final formattedDate = formatBackupDate(context, remote.createdAtMs);
+        final dialogColors = context.scenemaColors;
         final shouldRestore = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            backgroundColor: AppColors.surface,
+            backgroundColor: dialogColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: dialogColors.border),
             ),
             title: Text(l10n.welcomeRestoreFoundTitle),
             content: Column(
@@ -116,9 +119,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 8),
                 Text(
                   formattedDate,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: dialogColors.textSecondary,
                   ),
                 ),
               ],
@@ -339,13 +342,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
+    final dialogColors = context.scenemaColors;
     final uploadNow = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: dialogColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: dialogColors.border),
         ),
         title: Text(l10n.backupPostImportTitle),
         content: Text(l10n.backupPostImportBody),
@@ -370,6 +374,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final driveState = ref.watch(backupCoordinatorProvider);
     final coordinator = ref.read(backupCoordinatorProvider.notifier);
     final autoBackup = ref.watch(driveAutoBackupPrefProvider);
@@ -382,13 +387,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final hasAccount = driveState.accountEmail != null;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
         title: Text(
           l10n.navSettings,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
         ),
       ),
@@ -412,8 +417,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               : Icons.cloud_off_rounded,
                           size: 18,
                           color: driveState.isConnected
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
+                              ? colors.primary
+                              : colors.textSecondary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -426,18 +431,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: hasAccount
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
+                                  ? colors.textPrimary
+                                  : colors.textSecondary,
                             ),
                           ),
                         ),
                         if (driveState.isConnected)
                           Text(
                             l10n.settingsDriveConnected,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
+                              color: colors.primary,
                             ),
                           ),
                       ],
@@ -447,10 +452,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.ratingStar.withValues(alpha: 0.12),
+                          color: colors.statusWatchingBg,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: AppColors.ratingStar.withValues(alpha: 0.5),
+                            color: colors.statusWatching.withValues(alpha: 0.5),
                           ),
                         ),
                         child: Column(
@@ -459,19 +464,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                const Icon(
+                                Icon(
                                   Icons.warning_amber_rounded,
                                   size: 18,
-                                  color: AppColors.ratingStar,
+                                  color: colors.statusWatchingFg,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     l10n.settingsDriveReconnectNeeded,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w500,
-                                      color: AppColors.textPrimary,
+                                      color: colors.statusWatchingFg,
                                     ),
                                   ),
                                 ),
@@ -498,9 +503,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           formatBackupDate(context, lastRemote.createdAtMs),
                           lastRemote.entryCount,
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],
@@ -520,7 +525,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             _StatusBadge(
                               icon: Icons.schedule_rounded,
                               label: l10n.backupPending,
-                              accentColor: AppColors.ratingStar,
+                              accentColor: colors.statusWatchingFg,
                             ),
                         ],
                       ),
@@ -529,29 +534,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const SizedBox(height: 8),
                       Text(
                         l10n.settingsDriveDeferredNote,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],
                     if (driveState.isBusy) ...<Widget>[
                       const SizedBox(height: 10),
-                      const LinearProgressIndicator(
-                        color: AppColors.primary,
-                        backgroundColor: AppColors.elevatedSurface,
+                      LinearProgressIndicator(
+                        color: colors.primary,
+                        backgroundColor: colors.elevatedSurface,
                       ),
                     ],
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AppColors.primary,
                       title: Text(
                         l10n.settingsDriveAutoBackup,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       value: autoBackup,
@@ -564,13 +568,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AppColors.primary,
                       title: Text(
                         l10n.settingsDriveWifiOnly,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       value: wifiOnly,
@@ -649,32 +652,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              const AppearanceSection(),
+              const SizedBox(height: 16),
               Material(
-                color: AppColors.surface,
+                color: colors.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: colors.border),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.label_outline_rounded,
-                        color: AppColors.primary,
+                        color: colors.primary,
                       ),
                       title: Text(
                         l10n.settingsManageTags,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
-                      trailing: const Icon(
+                      trailing: Icon(
                         Icons.chevron_right_rounded,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                       onTap: () {
                         Navigator.of(context).push<void>(
@@ -689,18 +694,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                       child: Row(
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.language_rounded,
                             size: 20,
-                            color: AppColors.primary,
+                            color: colors.primary,
                           ),
                           const SizedBox(width: 12),
                           Text(
                             l10n.settingsLanguage,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                             ),
                           ),
                         ],
@@ -739,18 +744,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: <Widget>[
                     Text(
                       l10n.appName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       l10n.aboutVersion(appVersion),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -758,9 +763,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 12),
                     Text(
                       l10n.tmdbAttribution,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         height: 1.4,
                       ),
                     ),
@@ -786,11 +791,12 @@ class _SettingsSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Material(
-      color: AppColors.surface,
+      color: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -800,10 +806,10 @@ class _SettingsSectionCard extends StatelessWidget {
           children: <Widget>[
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -819,26 +825,28 @@ class _StatusBadge extends StatelessWidget {
   const _StatusBadge({
     required this.icon,
     required this.label,
-    this.accentColor = AppColors.textSecondary,
+    this.accentColor,
   });
 
   final IconData icon;
   final String label;
-  final Color accentColor;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
+    final resolvedAccent = accentColor ?? colors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.elevatedSurface,
+        color: colors.elevatedSurface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 14, color: accentColor),
+          Icon(icon, size: 14, color: resolvedAccent),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
@@ -846,7 +854,7 @@ class _StatusBadge extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
-                color: accentColor,
+                color: resolvedAccent,
               ),
             ),
           ),
@@ -869,6 +877,7 @@ class _LanguageOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -877,14 +886,14 @@ class _LanguageOptionTile extends StatelessWidget {
             ? Icons.radio_button_checked_rounded
             : Icons.radio_button_unchecked_rounded,
         size: 20,
-        color: selected ? AppColors.primary : AppColors.textSecondary,
+        color: selected ? colors.primary : colors.textSecondary,
       ),
       title: Text(
         label,
         style: TextStyle(
           fontSize: 14,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
         ),
       ),
       onTap: onTap,

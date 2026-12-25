@@ -630,13 +630,14 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       }
     }
 
+    final colors = context.scenemaColors;
     return Container(
       width: 96,
       height: 144,
       decoration: BoxDecoration(
-        color: AppColors.elevatedSurface,
+        color: colors.elevatedSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -646,13 +647,14 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final posterStorage = ref.watch(posterStorageServiceProvider);
     final hasPoster = _hasVisiblePoster(posterStorage);
     final sortedTagEntries = _availableTags.entries.toList()
       ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
         title: Text(
           _isEdit ? l10n.entryEditTitle : l10n.entryNewTitle,
@@ -666,12 +668,12 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
               key: const Key('entry_save_button'),
               onPressed: _isSaving ? null : _save,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.primary,
+                        color: colors.primary,
                       ),
                     )
                   : ConstrainedBox(
@@ -682,9 +684,9 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                         l10n.actionSave,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: colors.primary,
                         ),
                       ),
                     ),
@@ -729,7 +731,7 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                               ),
                               label: Text(l10n.entryRemovePoster),
                               style: TextButton.styleFrom(
-                                foregroundColor: AppColors.textSecondary,
+                                foregroundColor: colors.textSecondary,
                               ),
                             ),
                         ],
@@ -832,14 +834,14 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                   key: const Key('entry_rating_field'),
                   icon: Icons.star_rounded,
                   iconColor: _userRating != null
-                      ? AppColors.ratingStar
-                      : AppColors.textSecondary,
+                      ? colors.ratingStar
+                      : colors.textSecondary,
                   label: _userRating != null
                       ? '${_userRating!.toStringAsFixed(1)} / 10'
                       : l10n.detailNotRated,
                   labelColor: _userRating != null
-                      ? AppColors.ratingStar
-                      : AppColors.textSecondary,
+                      ? colors.ratingStar
+                      : colors.textSecondary,
                   onTap: _isSaving ? null : _pickRating,
                 ),
                 const SizedBox(height: 18),
@@ -848,13 +850,13 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                 _PickerTile(
                   key: const Key('entry_watched_date_field'),
                   icon: Icons.calendar_today_outlined,
-                  iconColor: AppColors.textSecondary,
+                  iconColor: colors.textSecondary,
                   label: _watchedDate != null
                       ? _formatIsoDate(_watchedDate!)
                       : '—',
                   labelColor: _watchedDate != null
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
+                      ? colors.textPrimary
+                      : colors.textSecondary,
                   onTap: _isSaving ? null : _pickWatchedDate,
                   trailing: _watchedDate != null
                       ? IconButton(
@@ -865,10 +867,10 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
                               : () => setState(() {
                                   _watchedDate = null;
                                 }),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
                             size: 18,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                           ),
                         )
                       : null,
@@ -1053,12 +1055,13 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: AppColors.textSecondary,
+        color: colors.textSecondary,
       ),
     );
   }
@@ -1084,11 +1087,12 @@ class _PickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Material(
-      color: AppColors.elevatedSurface,
+      color: colors.elevatedSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1123,13 +1127,14 @@ class _PosterPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.elevatedSurface,
+    final colors = context.scenemaColors;
+    return ColoredBox(
+      color: colors.elevatedSurface,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 32,
-          color: AppColors.textSecondary,
+          color: colors.textSecondary,
         ),
       ),
     );

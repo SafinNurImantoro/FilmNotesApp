@@ -1525,7 +1525,7 @@ void main() {
       expect(persisted?.notesDeltaJson, isNull);
       expect(persisted?.notesPlainText, isNull);
       expect(persisted?.notesUpdatedAt, isNull);
-      expect(find.text('Belum ada catatan'), findsOneWidget);
+      expect(find.text('Belum ada review'), findsOneWidget);
     },
   );
 

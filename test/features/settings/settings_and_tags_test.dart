@@ -242,9 +242,13 @@ void main() {
     expect(harness.prefs.getString('locale_override'), 'id');
     expect(find.text('Kelola Tag'), findsOneWidget);
 
-    // Switch back to Follow Device using Indonesian label.
-    await tester.ensureVisible(find.text('Ikuti Perangkat'));
-    await tester.tap(find.text('Ikuti Perangkat'));
+    // Switch back to Follow Device using Indonesian label inside language list.
+    final followDeviceLangTile = find.descendant(
+      of: find.byType(ListTile),
+      matching: find.text('Ikuti Perangkat'),
+    );
+    await tester.ensureVisible(followDeviceLangTile);
+    await tester.tap(followDeviceLangTile);
     await tester.pumpAndSettle();
     expect(container.read(localeOverrideProvider), isNull);
     expect(harness.prefs.getString('locale_override'), isNull);

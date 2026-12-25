@@ -43,7 +43,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get navSettings => 'Settings';
 
   @override
-  String get searchHint => 'Cari judul atau catatan...';
+  String get navTags => 'Tag';
+
+  @override
+  String get searchHint => 'Cari judul atau review...';
 
   @override
   String get filterAll => 'Semua';
@@ -140,11 +143,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String detailDeleteBody(String title) {
-    return 'Ini akan menghapus \"$title\" beserta catatannya dari perangkat.';
+    return 'Ini akan menghapus \"$title\" beserta review-nya dari perangkat.';
   }
 
   @override
-  String get notesTitle => 'My Notes';
+  String get notesTitle => 'Review';
 
   @override
   String notesLastEdited(String time) {
@@ -152,10 +155,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get notesHint => 'Tulis kesan, adegan favorit, atau kutipan...';
+  String get notesHint => 'Tulis review, adegan favorit, atau kutipan...';
 
   @override
-  String get notesEmpty => 'Belum ada catatan';
+  String get notesEmpty => 'Belum ada review';
 
   @override
   String get entryNewTitle => 'Tambah Tontonan';
@@ -266,7 +269,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get statsTotalFavorites => 'Total Favorit';
 
   @override
-  String get statsTotalWithNotes => 'Entri Bercatatan';
+  String get statsTotalWithNotes => 'Dengan Review';
 
   @override
   String get statsStatusDistribution => 'Distribusi Status';
@@ -415,6 +418,45 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsManageTags => 'Kelola Tag';
+
+  @override
+  String get settingsAppearance => 'Tampilan';
+
+  @override
+  String get settingsThemeMode => 'Mode Tema';
+
+  @override
+  String get settingsThemeSystem => 'Ikuti Perangkat';
+
+  @override
+  String get settingsThemeLight => 'Terang';
+
+  @override
+  String get settingsThemeDark => 'Gelap';
+
+  @override
+  String get settingsThemeColor => 'Warna Tema';
+
+  @override
+  String get settingsThemeCustomColor => 'Kustom';
+
+  @override
+  String get settingsThemeCustomPickerTitle => 'Pilih Warna Tema';
+
+  @override
+  String get settingsThemeHue => 'Warna';
+
+  @override
+  String get settingsThemeSaturation => 'Saturasi';
+
+  @override
+  String get settingsThemeLightness => 'Kecerahan';
+
+  @override
+  String get settingsThemeReset => 'Reset Default';
+
+  @override
+  String get settingsThemePreview => 'Pratinjau';
 
   @override
   String get settingsLanguage => 'Bahasa';

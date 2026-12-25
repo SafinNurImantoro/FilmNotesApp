@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:scenema/core/config/app_config.dart';
 import 'package:scenema/core/theme/app_theme.dart';
 import 'package:scenema/l10n/app_localizations.dart';
@@ -11,32 +11,89 @@ void main() {
       expect(AppConfig.hasTmdbKey, isFalse);
     });
 
-    test('googleWebClientId defaults to empty and hasGoogleWebClientId is false',
-        () {
-      expect(AppConfig.googleWebClientId, isEmpty);
-      expect(AppConfig.hasGoogleWebClientId, isFalse);
-    });
+    test(
+      'googleWebClientId defaults to empty and hasGoogleWebClientId is false',
+      () {
+        expect(AppConfig.googleWebClientId, isEmpty);
+        expect(AppConfig.hasGoogleWebClientId, isFalse);
+      },
+    );
   });
 
-  group('AppColors & AppTheme', () {
-    test('exposes exact obsidian-purple hex color tokens', () {
-      expect(AppColors.background, const Color(0xFF0D0B14));
-      expect(AppColors.surface, const Color(0xFF161322));
-      expect(AppColors.elevatedSurface, const Color(0xFF1E1A2E));
-      expect(AppColors.border, const Color(0xFF2C2640));
-      expect(AppColors.primary, const Color(0xFF6C5CE7));
-      expect(AppColors.ratingStar, const Color(0xFFF5C518));
-      expect(AppColors.textPrimary, const Color(0xFFF4F3F8));
-      expect(AppColors.textSecondary, const Color(0xFF9E99B5));
+  group('ScenemaColors & AppTheme', () {
+    test('exposes exact HCI Soft Lavender default light tokens', () {
+      final colors = ScenemaColors.light();
+
+      expect(colors.background, const Color(0xFFECEBFF));
+      expect(colors.surface, const Color(0xFFFFFFFF));
+      expect(colors.highlightContainer, const Color(0xFFCFCBFF));
+      expect(colors.primary, const Color(0xFF5B4FE0));
+      expect(colors.onPrimary, const Color(0xFFFFFFFF));
+      expect(colors.textPrimary, const Color(0xFF1E1B3A));
+      expect(colors.textSecondary, const Color(0xFF3E3863));
+      expect(colors.ratingPillBg, const Color(0xFFFFD166));
     });
 
-    test('AppTheme.dark() configures dark colors and PlusJakartaSans font', () {
-      final theme = AppTheme.dark();
+    test('AppTheme.light() and AppTheme.dark() configure font and extension', () {
+      final light = AppTheme.light();
+      final dark = AppTheme.dark();
 
-      expect(theme.brightness, Brightness.dark);
-      expect(theme.scaffoldBackgroundColor, const Color(0xFF0D0B14));
-      expect(theme.colorScheme.primary, const Color(0xFF6C5CE7));
-      expect(theme.textTheme.bodyMedium?.fontFamily, 'PlusJakartaSans');
+      expect(light.brightness, Brightness.light);
+      expect(light.scaffoldBackgroundColor, const Color(0xFFECEBFF));
+      expect(light.colorScheme.primary, const Color(0xFF5B4FE0));
+      expect(light.textTheme.bodyMedium?.fontFamily, 'PlusJakartaSans');
+      expect(light.extension<ScenemaColors>(), isNotNull);
+
+      expect(dark.brightness, Brightness.dark);
+      expect(dark.textTheme.bodyMedium?.fontFamily, 'PlusJakartaSans');
+      expect(dark.extension<ScenemaColors>(), isNotNull);
+    });
+
+    test('meets WCAG AA contrast across all 8 presets and extreme seeds', () {
+      final seeds = <Color>[
+        for (final preset in ScenemaThemeConfig.presets) preset.seedColor,
+        const Color(0xFFFFFF00),
+        const Color(0xFFFFFFFF),
+        const Color(0xFF000000),
+        const Color(0xFF00FFFF),
+      ];
+
+      for (final seed in seeds) {
+        final hex = ScenemaThemeConfig.toHexRgb(seed);
+        for (final (label, c) in <(String, ScenemaColors)>[
+          ('light', ScenemaColors.light(seedColor: seed)),
+          ('dark', ScenemaColors.dark(seedColor: seed)),
+        ]) {
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.textPrimary, c.background),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label textPrimary vs background for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.textPrimary, c.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label textPrimary vs surface for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.textSecondary, c.surface),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label textSecondary vs surface for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(
+              c.textSecondary,
+              c.highlightContainer,
+            ),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label textSecondary vs highlightContainer for $hex',
+          );
+          expect(
+            ScenemaThemeConfig.contrastRatio(c.onPrimary, c.primary),
+            greaterThanOrEqualTo(4.5),
+            reason: '$label onPrimary vs primary for $hex',
+          );
+        }
+      }
     });
   });
 
@@ -44,7 +101,7 @@ void main() {
     const expectedAttribution =
         'This product uses the TMDB API but is not endorsed or certified by TMDB.';
 
-    testWidgets('resolves English strings and verbatim TMDB attribution',
+    testWidgets('resolves English strings, Review rename, and TMDB attribution',
         (tester) async {
       late AppLocalizations l10n;
 
@@ -65,37 +122,47 @@ void main() {
       expect(l10n.localeName, 'en');
       expect(l10n.navHome, 'Home');
       expect(l10n.navStats, 'Stats');
+      expect(l10n.navTags, 'Tags');
       expect(l10n.navSettings, 'Settings');
       expect(l10n.actionDelete, 'Delete');
       expect(l10n.statusWatched, 'Watched');
+      expect(l10n.notesTitle, 'Review');
+      expect(l10n.notesEmpty, 'No review yet');
+      expect(l10n.statsTotalWithNotes, 'With Reviews');
       expect(l10n.tmdbAttribution, expectedAttribution);
     });
 
-    testWidgets('resolves Indonesian strings and verbatim TMDB attribution',
-        (tester) async {
-      late AppLocalizations l10n;
+    testWidgets(
+      'resolves Indonesian strings, Review rename, and TMDB attribution',
+      (tester) async {
+        late AppLocalizations l10n;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('id'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) {
-              l10n = AppLocalizations.of(context)!;
-              return const SizedBox.shrink();
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('id'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) {
+                l10n = AppLocalizations.of(context)!;
+                return const SizedBox.shrink();
+              },
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(l10n.localeName, 'id');
-      expect(l10n.navHome, 'Home');
-      expect(l10n.navStats, 'Stats');
-      expect(l10n.navSettings, 'Settings');
-      expect(l10n.actionDelete, 'Hapus');
-      expect(l10n.statusWatched, 'Selesai');
-      expect(l10n.tmdbAttribution, expectedAttribution);
-    });
+        expect(l10n.localeName, 'id');
+        expect(l10n.navHome, 'Home');
+        expect(l10n.navStats, 'Stats');
+        expect(l10n.navTags, 'Tag');
+        expect(l10n.navSettings, 'Settings');
+        expect(l10n.actionDelete, 'Hapus');
+        expect(l10n.statusWatched, 'Selesai');
+        expect(l10n.notesTitle, 'Review');
+        expect(l10n.notesEmpty, 'Belum ada review');
+        expect(l10n.statsTotalWithNotes, 'Dengan Review');
+        expect(l10n.tmdbAttribution, expectedAttribution);
+      },
+    );
   });
 }

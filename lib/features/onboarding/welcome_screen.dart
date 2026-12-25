@@ -22,9 +22,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -34,8 +35,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   center: const Alignment(0, -0.35),
                   radius: 0.95,
                   colors: <Color>[
-                    AppColors.primary.withValues(alpha: 0.18),
-                    AppColors.background,
+                    colors.primary.withValues(alpha: 0.14),
+                    colors.background,
                   ],
                 ),
               ),
@@ -62,14 +63,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               width: 88,
                               height: 88,
                               decoration: BoxDecoration(
-                                color: AppColors.elevatedSurface,
+                                color: colors.elevatedSurface,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                  color: AppColors.border,
+                                  color: colors.border,
                                 ),
                                 boxShadow: <BoxShadow>[
                                   BoxShadow(
-                                    color: AppColors.primary.withValues(
+                                    color: colors.primary.withValues(
                                       alpha: 0.22,
                                     ),
                                     blurRadius: 32,
@@ -77,21 +78,21 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                   ),
                                 ],
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.movie_creation_outlined,
                                 size: 42,
-                                color: AppColors.primary,
+                                color: colors.primary,
                               ),
                             ),
                             const SizedBox(height: 28),
                             Text(
                               l10n.welcomeTitle,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 36,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 2.0,
-                                color: AppColors.textPrimary,
+                                color: colors.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -100,10 +101,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               child: Text(
                                 l10n.appTagline,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
                                   height: 1.5,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
                             ),
@@ -134,12 +135,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                     ? null
                                     : () => _handleConnectDrive(context, l10n),
                                 icon: _isConnecting
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 18,
                                         height: 18,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: AppColors.primary,
+                                          color: colors.primary,
                                         ),
                                       )
                                     : const Icon(
@@ -201,13 +202,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             return;
           }
           final formattedDate = formatBackupDate(this.context, remote.createdAtMs);
+          final dialogColors = this.context.scenemaColors;
           final shouldRestore = await showDialog<bool>(
             context: this.context,
             builder: (dialogContext) => AlertDialog(
-              backgroundColor: AppColors.surface,
+              backgroundColor: dialogColors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: dialogColors.border),
               ),
               title: Text(l10n.welcomeRestoreFoundTitle),
               content: Column(
@@ -218,9 +220,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   const SizedBox(height: 8),
                   Text(
                     formattedDate,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: dialogColors.textSecondary,
                     ),
                   ),
                 ],

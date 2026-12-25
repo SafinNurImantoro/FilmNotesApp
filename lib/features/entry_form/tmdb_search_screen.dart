@@ -251,6 +251,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final tmdbService = ref.watch(tmdbServiceProvider);
     final isConfigured = tmdbService.isConfigured;
 
@@ -259,7 +260,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
     });
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
         title: Text(
           l10n.entryNewTitle,
@@ -284,7 +285,7 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                 ),
               ),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
+                foregroundColor: colors.primary,
               ),
             ),
           ),
@@ -305,10 +306,10 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: l10n.entrySearchTmdbHint,
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 20,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -316,10 +317,10 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
                           tooltip: MaterialLocalizations.of(
                             context,
                           ).closeButtonTooltip,
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
                             size: 18,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                           ),
                           onPressed: _clearQuery,
                         )
@@ -368,8 +369,9 @@ class _TmdbSearchScreenState extends ConsumerState<TmdbSearchScreen> {
     }
 
     if (_isSearching) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      final colors = context.scenemaColors;
+      return Center(
+        child: CircularProgressIndicator(color: colors.primary),
       );
     }
 
@@ -447,6 +449,7 @@ class _TmdbResultTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     final typeLabel = item.mediaType == MediaType.movie
         ? l10n.filterMovie
         : l10n.filterSeries;
@@ -469,9 +472,9 @@ class _TmdbResultTile extends StatelessWidget {
                 width: 56,
                 height: 84,
                 decoration: BoxDecoration(
-                  color: AppColors.elevatedSurface,
+                  color: colors.elevatedSurface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: colors.border),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: item.posterUrl != null
@@ -494,10 +497,10 @@ class _TmdbResultTile extends StatelessWidget {
                       item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -505,9 +508,9 @@ class _TmdbResultTile extends StatelessWidget {
                       metaParts.join(' • '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -523,25 +526,25 @@ class _TmdbResultTile extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.elevatedSurface,
+                              color: colors.elevatedSurface,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: colors.border),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                const Icon(
+                                Icon(
                                   Icons.star_rounded,
                                   size: 13,
-                                  color: AppColors.ratingStar,
+                                  color: colors.ratingStar,
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
                                   item.tmdbRating!.toStringAsFixed(1),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
+                                    color: colors.textPrimary,
                                   ),
                                 ),
                               ],
@@ -557,18 +560,20 @@ class _TmdbResultTile extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.2),
+                              color: colors.statusWatchedBg,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.6),
+                                color: colors.statusWatched.withValues(
+                                  alpha: 0.45,
+                                ),
                               ),
                             ),
                             child: Text(
                               l10n.entryAlreadyInCollection,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
+                                color: colors.statusWatchedFg,
                               ),
                             ),
                           ),
@@ -578,14 +583,14 @@ class _TmdbResultTile extends StatelessWidget {
                 ),
               ),
               if (isLoading)
-                const Padding(
-                  padding: EdgeInsets.only(left: 8, top: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, top: 8),
                   child: SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.primary,
+                      color: colors.primary,
                     ),
                   ),
                 ),
@@ -602,13 +607,14 @@ class _MiniPosterFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.elevatedSurface,
+    final colors = context.scenemaColors;
+    return ColoredBox(
+      color: colors.elevatedSurface,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 24,
-          color: AppColors.textSecondary,
+          color: colors.textSecondary,
         ),
       ),
     );
@@ -637,14 +643,15 @@ class _InfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: colors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -652,14 +659,14 @@ class _InfoBanner extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(icon, size: 20, color: AppColors.textSecondary),
+                Icon(icon, size: 20, color: colors.textSecondary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     message,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),
@@ -712,20 +719,21 @@ class _CenteredMessageState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 40, color: AppColors.textSecondary),
+            Icon(icon, size: 40, color: colors.textSecondary),
             const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
             const SizedBox(height: 16),

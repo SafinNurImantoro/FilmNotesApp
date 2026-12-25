@@ -26,12 +26,13 @@ class NotesEditorField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.background.withValues(alpha: 0.45),
+        color: colors.background.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -42,10 +43,10 @@ class NotesEditorField extends StatelessWidget {
             child: Opacity(
               opacity: enabled ? 1.0 : 0.6,
               child: Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.elevatedSurface,
+                decoration: BoxDecoration(
+                  color: colors.elevatedSurface,
                   border: Border(
-                    bottom: BorderSide(color: AppColors.border),
+                    bottom: BorderSide(color: colors.border),
                   ),
                 ),
                 child: QuillSimpleToolbar(
@@ -92,18 +93,18 @@ class NotesEditorField extends StatelessWidget {
                     showClipboardPaste: false,
                     embedButtons: null,
                     customButtons: const <QuillToolbarCustomButtonOptions>[],
-                    color: AppColors.elevatedSurface,
+                    color: colors.elevatedSurface,
                     buttonOptions: QuillSimpleToolbarButtonOptions(
                       base: QuillToolbarBaseButtonOptions(
                         iconTheme: QuillIconTheme(
                           iconButtonSelectedData: IconButtonData(
-                            color: AppColors.textPrimary,
+                            color: colors.onPrimary,
                             style: fm.IconButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: colors.primary,
                             ),
                           ),
-                          iconButtonUnselectedData: const IconButtonData(
-                            color: AppColors.textSecondary,
+                          iconButtonUnselectedData: IconButtonData(
+                            color: colors.textSecondary,
                           ),
                         ),
                       ),
@@ -126,6 +127,42 @@ class NotesEditorField extends StatelessWidget {
                 minHeight: 140,
                 placeholder: l10n.notesHint,
                 contextMenuBuilder: buildQuillContextMenu,
+                customStyles: DefaultStyles(
+                  paragraph: DefaultTextBlockStyle(
+                    TextStyle(
+                      fontSize: 14,
+                      height: 1.5,
+                      color: colors.textPrimary,
+                    ),
+                    const HorizontalSpacing(0, 0),
+                    const VerticalSpacing(0, 4),
+                    const VerticalSpacing(0, 0),
+                    null,
+                  ),
+                  lists: DefaultListBlockStyle(
+                    TextStyle(
+                      fontSize: 14,
+                      height: 1.5,
+                      color: colors.textPrimary,
+                    ),
+                    const HorizontalSpacing(0, 0),
+                    const VerticalSpacing(0, 4),
+                    const VerticalSpacing(0, 0),
+                    null,
+                    null,
+                  ),
+                  placeHolder: DefaultTextBlockStyle(
+                    TextStyle(
+                      fontSize: 14,
+                      height: 1.5,
+                      color: colors.textSecondary,
+                    ),
+                    const HorizontalSpacing(0, 0),
+                    const VerticalSpacing(0, 0),
+                    const VerticalSpacing(0, 0),
+                    null,
+                  ),
+                ),
               ),
             ),
           ),

@@ -155,10 +155,16 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get navSettings;
 
+  /// No description provided for @navTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get navTags;
+
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search titles or notes...'**
+  /// **'Search titles or reviews...'**
   String get searchHint;
 
   /// No description provided for @filterAll.
@@ -344,13 +350,13 @@ abstract class AppLocalizations {
   /// No description provided for @detailDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This will remove \"{title}\" and its notes from your device.'**
+  /// **'This will remove \"{title}\" and its review from your device.'**
   String detailDeleteBody(String title);
 
   /// No description provided for @notesTitle.
   ///
   /// In en, this message translates to:
-  /// **'My Notes'**
+  /// **'Review'**
   String get notesTitle;
 
   /// No description provided for @notesLastEdited.
@@ -362,13 +368,13 @@ abstract class AppLocalizations {
   /// No description provided for @notesHint.
   ///
   /// In en, this message translates to:
-  /// **'Write your thoughts, favorite scenes, or quotes...'**
+  /// **'Write your review, favorite scenes, or quotes...'**
   String get notesHint;
 
   /// No description provided for @notesEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No notes yet'**
+  /// **'No review yet'**
   String get notesEmpty;
 
   /// No description provided for @entryNewTitle.
@@ -578,7 +584,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsTotalWithNotes.
   ///
   /// In en, this message translates to:
-  /// **'With Notes'**
+  /// **'With Reviews'**
   String get statsTotalWithNotes;
 
   /// No description provided for @statsStatusDistribution.
@@ -844,6 +850,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage Tags'**
   String get settingsManageTags;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @settingsThemeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Mode'**
+  String get settingsThemeMode;
+
+  /// No description provided for @settingsThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow Device'**
+  String get settingsThemeSystem;
+
+  /// No description provided for @settingsThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// No description provided for @settingsThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// No description provided for @settingsThemeColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Color'**
+  String get settingsThemeColor;
+
+  /// No description provided for @settingsThemeCustomColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get settingsThemeCustomColor;
+
+  /// No description provided for @settingsThemeCustomPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Theme Color'**
+  String get settingsThemeCustomPickerTitle;
+
+  /// No description provided for @settingsThemeHue.
+  ///
+  /// In en, this message translates to:
+  /// **'Hue'**
+  String get settingsThemeHue;
+
+  /// No description provided for @settingsThemeSaturation.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturation'**
+  String get settingsThemeSaturation;
+
+  /// No description provided for @settingsThemeLightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get settingsThemeLightness;
+
+  /// No description provided for @settingsThemeReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Default'**
+  String get settingsThemeReset;
+
+  /// No description provided for @settingsThemePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Preview'**
+  String get settingsThemePreview;
 
   /// No description provided for @settingsLanguage.
   ///

@@ -78,6 +78,7 @@ class _MyNotesCardState extends State<MyNotesCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final editedMs = widget.lastEditedMs;
     final formattedTimestamp = editedMs == null
         ? null
@@ -85,9 +86,9 @@ class _MyNotesCardState extends State<MyNotesCard> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 14),
       child: Column(
@@ -95,10 +96,10 @@ class _MyNotesCardState extends State<MyNotesCard> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.edit_note_rounded,
                 size: 20,
-                color: AppColors.primary,
+                color: colors.primary,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -107,10 +108,10 @@ class _MyNotesCardState extends State<MyNotesCard> {
                   l10n.notesTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
@@ -123,9 +124,9 @@ class _MyNotesCardState extends State<MyNotesCard> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
               ),
@@ -135,10 +136,10 @@ class _MyNotesCardState extends State<MyNotesCard> {
                 onPressed: widget.onEdit,
                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                 padding: EdgeInsets.zero,
-                icon: const Icon(
+                icon: Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                 ),
               ),
             ],
@@ -148,16 +149,16 @@ class _MyNotesCardState extends State<MyNotesCard> {
             child: _isEmpty
                 ? Text(
                     l10n.notesEmpty,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   )
                 : QuillEditor(
                     controller: _controller,
                     focusNode: _focusNode,
                     scrollController: _scrollController,
-                    config: const QuillEditorConfig(
+                    config: QuillEditorConfig(
                       scrollable: false,
                       autoFocus: false,
                       expands: false,
@@ -165,6 +166,31 @@ class _MyNotesCardState extends State<MyNotesCard> {
                       enableInteractiveSelection: true,
                       padding: EdgeInsets.zero,
                       contextMenuBuilder: buildQuillContextMenu,
+                      customStyles: DefaultStyles(
+                        paragraph: DefaultTextBlockStyle(
+                          TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: colors.textPrimary,
+                          ),
+                          const HorizontalSpacing(0, 0),
+                          const VerticalSpacing(0, 4),
+                          const VerticalSpacing(0, 0),
+                          null,
+                        ),
+                        lists: DefaultListBlockStyle(
+                          TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: colors.textPrimary,
+                          ),
+                          const HorizontalSpacing(0, 0),
+                          const VerticalSpacing(0, 4),
+                          const VerticalSpacing(0, 0),
+                          null,
+                          null,
+                        ),
+                      ),
                     ),
                   ),
           ),

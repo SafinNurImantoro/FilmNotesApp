@@ -606,3 +606,31 @@ e:\Ngulik\FilmNotesApp\
 - [x] **Step 4:** Tambah `toggleUpcoming()` di `EntryFilterNotifier`, pill cepat `home_upcoming_filter` (*Segera Tayang / Upcoming*) di sebelah *Favorit* yang sinkron 2 arah dengan dropdown Status, opsi `WatchStatus.upcoming` di `DetailScreen` & `EntryFormScreen` (auto-pilih bila `prefillTmdb` rilis masa depan), serta badge 4 status tontonan pada seluruh `PosterCard` (`poster_status_badge_<id>`).
 - [x] **Step 5:** Tambah/perbarui test di `database_and_repositories_test.dart`, `tmdb_service_test.dart`, `stats_repository_test.dart`, `stats_screen_test.dart`, `home_screen_test.dart`, `entry_form_test.dart`, dan `detail_and_notes_test.dart`; jalankan `flutter analyze` (0 issue) dan full `flutter test` (148/148 PASS), lalu commit.
 
+---
+
+## Milestone 10 — Dynamic Theme Engine (Light/Dark/System + Color Picker), Lumi Assets & Rename `My Notes` → `Review`
+
+**Skills:** `anti-slop` (during), `ponytail`, `test-driven-development`, `verification-before-completion`
+
+- [x] **Step 1:** Catat Milestone 10 & Milestone 11 di `PLAN.md`.
+- [x] **Step 2:** Ekstrak aset maskot Lumi (`1.0x`, `2.0x`, `3.0x` tanpa folder `hd/` agar APK tetap ramping) ke `assets/images/mascots/`, salin `android_res/mipmap-*/ic_launcher.png` ke `android/app/src/main/res/`, dan daftarkan di `pubspec.yaml`.
+- [x] **Step 3:** Bangun dynamic theme engine (`lib/core/theme/scenema_theme_config.dart` + refaktor `lib/core/theme/app_theme.dart`) dengan `ScenemaColors` (`ThemeExtension`), 8 preset warna kurasi (default Lumi Lavender `#5B4FE0`), serta auto-kontras WCAG AA+ untuk Light & Dark mode.
+- [x] **Step 4:** Tambahkan `themeModeProvider` (`system` / `light` / `dark`) dan `themeSeedColorProvider` (persisten di `SharedPreferences`), lalu wire ke `MaterialApp` di `lib/main.dart`.
+- [x] **Step 5:** Perbarui l10n (`app_en.arb` & `app_id.arb`) untuk mengganti `My Notes` / `Catatan` → `Review` serta menambahkan key `navTags` dan `settingsAppearance*`, lalu jalankan `flutter gen-l10n`.
+- [x] **Step 6:** Buat `ColorPickerSheet` (`lib/features/settings/widgets/color_picker_sheet.dart`) dan `AppearanceSection` (`lib/features/settings/widgets/appearance_section.dart`), lalu pasang di `SettingsScreen`.
+- [x] **Step 7:** Migrasi seluruh referensi `AppColors.*` di 14 file fitur ke `context.scenemaColors` agar seluruh layar merespons perubahan tema & mode secara langsung.
+- [x] **Step 8:** Perbarui & tambahkan unit/widget test (rasio kontras WCAG AA+ pada seluruh preset & warna ekstrem, persistensi tema, `AppearanceSection` & `ColorPickerSheet`, serta wording `Review`).
+- [x] **Step 9:** Jalankan `flutter gen-l10n`, `flutter analyze` (0 issue), `flutter test` (100% PASS), centang Milestone 10 di `PLAN.md`, lalu commit.
+
+---
+
+## Milestone 11 — Redesign UI HCI Soft Lavender + Lumi & Anti-Slop Status Badges (Seluruh Layar)
+
+**Skills:** `anti-slop` (during), `ponytail`, `test-driven-development`, `verification-before-completion`
+
+- [ ] **Step 1:** Redesign `MainShell` menjadi 4 tab (`Home`, `Stats`, `Tags`, `Settings`) dengan tombol `+` diamond di tengah (tap target >= 48×48dp); dukung mode embedded tab pada `ManageTagsScreen`.
+- [ ] **Step 2:** Redesign `HomeScreen` (header avatar Lumi + `SCENEMA.` + filter/sort icon button, filter container lembut dengan `Upcoming`, empty state memakai `lumi_clapperboard`) dan `PosterCard` anti-slop (micro icon-only status badge 24dp kiri atas, rating pill kuning kanan atas, favorit micro-heart di metadata bawah, menu aksi via long-press).
+- [ ] **Step 3:** Redesign `WelcomeScreen`, `DetailScreen` (subtle ambient top wash + kartu `Review` read-only + tombol Edit), `StatsScreen` (`6M/12M`, bar chart track lembut, Donut chart 4 status termasuk `Upcoming` + Top 5 Genres), `TmdbSearchScreen`, dan `SettingsScreen` (kartu Drive + maskot Lumi).
+- [ ] **Step 4:** Perbarui & tambah widget test seluruh layar, jalankan `flutter analyze` & `flutter test`, lalu commit.
+
+

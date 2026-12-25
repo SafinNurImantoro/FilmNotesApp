@@ -279,7 +279,7 @@ void main() {
       );
       expect(container.read(entryFilterProvider).tagId, sciFiTag.id);
 
-      // Verify glowing #6C5CE7 styling on active tag pill.
+      // Verify active tag pill styling matches theme primary.
       final activeContainer = tester.widget<AnimatedContainer>(
         find
             .descendant(
@@ -289,7 +289,7 @@ void main() {
             .first,
       );
       final decoration = activeContainer.decoration! as BoxDecoration;
-      expect(decoration.color, AppColors.primary);
+      expect(decoration.color, ScenemaColors.dark().primary);
       expect(decoration.boxShadow, isNotEmpty);
 
       // Clear active tag with × chip -> Mad Max & Arrival both return.
@@ -668,7 +668,7 @@ void main() {
       expect(find.text('Hapus Tontonan?'), findsOneWidget);
       expect(
         find.text(
-          'Ini akan menghapus "Dune Part Two" beserta catatannya dari perangkat.',
+          'Ini akan menghapus "Dune Part Two" beserta review-nya dari perangkat.',
         ),
         findsOneWidget,
       );

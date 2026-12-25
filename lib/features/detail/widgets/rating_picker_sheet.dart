@@ -30,13 +30,14 @@ class RatingPickerSheet extends StatefulWidget {
     BuildContext context, {
     double? initialRating,
   }) {
+    final colors = context.scenemaColors;
     return showModalBottomSheet<RatingPickerResult>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: AppColors.border),
+      backgroundColor: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: colors.border),
       ),
       builder: (sheetContext) => RatingPickerSheet(initialRating: initialRating),
     );
@@ -79,6 +80,7 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -93,7 +95,7 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: colors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -101,28 +103,28 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
             Text(
               l10n.entryFieldRating,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.star_rounded,
                   size: 30,
-                  color: AppColors.ratingStar,
+                  color: colors.ratingStar,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   '${_selectedRating.toStringAsFixed(1)} / 10',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
               ],
@@ -137,25 +139,25 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
                       ? null
                       : () => _stepBy(-_step),
                   style: IconButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    foregroundColor: AppColors.textPrimary,
+                    side: BorderSide(color: colors.border),
+                    foregroundColor: colors.textPrimary,
                   ),
                   icon: const Icon(Icons.remove_rounded, size: 20),
                 ),
                 Expanded(
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: AppColors.ratingStar,
-                      inactiveTrackColor: AppColors.elevatedSurface,
-                      thumbColor: AppColors.ratingStar,
-                      overlayColor: AppColors.ratingStar.withValues(alpha: 0.16),
+                      activeTrackColor: colors.ratingStar,
+                      inactiveTrackColor: colors.elevatedSurface,
+                      thumbColor: colors.ratingStar,
+                      overlayColor: colors.ratingStar.withValues(alpha: 0.16),
                       tickMarkShape: const RoundSliderTickMarkShape(
                         tickMarkRadius: 1.5,
                       ),
-                      activeTickMarkColor: AppColors.background.withValues(
+                      activeTickMarkColor: colors.background.withValues(
                         alpha: 0.4,
                       ),
-                      inactiveTickMarkColor: AppColors.border,
+                      inactiveTickMarkColor: colors.border,
                     ),
                     child: Slider(
                       key: const Key('rating_slider'),
@@ -179,15 +181,15 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
                       ? null
                       : () => _stepBy(_step),
                   style: IconButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    foregroundColor: AppColors.textPrimary,
+                    side: BorderSide(color: colors.border),
+                    foregroundColor: colors.textPrimary,
                   ),
                   icon: const Icon(Icons.add_rounded, size: 20),
                 ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 52),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 52),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
@@ -195,14 +197,14 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
                     '0.5',
                     style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                   Text(
                     '10.0',
                     style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ],
@@ -218,7 +220,7 @@ class _RatingPickerSheetState extends State<RatingPickerSheet> {
                 icon: const Icon(Icons.star_outline_rounded, size: 18),
                 label: Text(l10n.detailNotRated),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textSecondary,
+                  foregroundColor: colors.textSecondary,
                 ),
               ),
             ),

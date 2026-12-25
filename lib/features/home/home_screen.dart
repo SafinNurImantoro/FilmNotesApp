@@ -177,14 +177,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _showStatusSheet(WatchStatus? currentStatus) async {
     final l10n = AppLocalizations.of(context)!;
+    final sheetColors = context.scenemaColors;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: AppColors.border),
+      backgroundColor: sheetColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: sheetColors.border),
       ),
       builder: (sheetContext) {
+        final colors = sheetContext.scenemaColors;
         final options = <(WatchStatus?, String)>[
           (null, l10n.statusAll),
           (WatchStatus.watched, l10n.statusWatched),
@@ -206,7 +208,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: AppColors.border,
+                      color: colors.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -220,14 +222,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ? FontWeight.w600
                             : FontWeight.w500,
                         color: currentStatus == status
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
+                            ? colors.primary
+                            : colors.textPrimary,
                       ),
                     ),
                     trailing: currentStatus == status
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_rounded,
-                            color: AppColors.primary,
+                            color: colors.primary,
                             size: 20,
                           )
                         : null,
@@ -247,6 +249,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final filter = ref.watch(entryFilterProvider);
     final entriesAsync = ref.watch(filteredEntriesProvider);
     final tagsAsync = ref.watch(allTagsProvider);
@@ -266,7 +269,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final headerLabel = _buildActiveFilterLabel(l10n, filter, activeTag);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,9 +285,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         controller: _searchController,
                         onChanged: _onSearchChanged,
                         textInputAction: TextInputAction.search,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                         decoration: InputDecoration(
                           hintText: l10n.searchHint,
@@ -293,10 +296,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             horizontal: 12,
                             vertical: 10,
                           ),
-                          prefixIcon: const Icon(
+                          prefixIcon: Icon(
                             Icons.search_rounded,
                             size: 20,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                           ),
                           suffixIcon: _hasSearchText
                               ? IconButton(
@@ -304,10 +307,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   tooltip: MaterialLocalizations.of(
                                     context,
                                   ).closeButtonTooltip,
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.close_rounded,
                                     size: 18,
-                                    color: AppColors.textSecondary,
+                                    color: colors.textSecondary,
                                   ),
                                   onPressed: _clearSearch,
                                 )
@@ -321,16 +324,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     width: 44,
                     height: 44,
                     child: Material(
-                      color: AppColors.primary,
+                      color: colors.primary,
                       borderRadius: BorderRadius.circular(12),
                       clipBehavior: Clip.antiAlias,
                       child: IconButton(
                         key: const Key('home_add_button'),
                         tooltip: l10n.homeAddEntry,
                         onPressed: _handleAddEntry,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.add_rounded,
-                          color: AppColors.textPrimary,
+                          color: colors.onPrimary,
                           size: 22,
                         ),
                       ),
@@ -371,7 +374,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     width: 1,
                     height: 18,
                     margin: const EdgeInsets.symmetric(horizontal: 10),
-                    color: AppColors.border,
+                    color: colors.border,
                   ),
                   _FilterPill(
                     label: l10n.filterFavorites,
@@ -472,10 +475,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       headerLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                   ),
@@ -487,17 +490,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.elevatedSurface,
+                        color: colors.elevatedSurface,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: colors.border),
                       ),
                       child: Text(
                         '${entriesAsync.value!.length}',
                         key: const Key('home_entries_count'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
@@ -526,9 +529,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required AsyncValue<int>? totalCountAsync,
     required bool hasActiveFilters,
   }) {
+    final colors = context.scenemaColors;
     if (entriesAsync.isLoading && !entriesAsync.hasValue) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: colors.primary),
       );
     }
 
@@ -539,7 +543,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Text(
             '${entriesAsync.error}',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
         ),
       );
@@ -551,8 +555,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           totalCountAsync != null &&
           totalCountAsync.isLoading &&
           !totalCountAsync.hasValue) {
-        return const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+        return Center(
+          child: CircularProgressIndicator(color: colors.primary),
         );
       }
       final totalCount = totalCountAsync?.value;
@@ -700,8 +704,8 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final contentColor =
-        selected ? AppColors.textPrimary : AppColors.textSecondary;
+    final colors = context.scenemaColors;
+    final contentColor = selected ? colors.onPrimary : colors.textSecondary;
 
     return Material(
       color: Colors.transparent,
@@ -711,10 +715,10 @@ class _FilterPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? AppColors.primary : AppColors.elevatedSurface,
+            color: selected ? colors.primary : colors.elevatedSurface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? AppColors.primary : AppColors.border,
+              color: selected ? colors.primary : colors.border,
             ),
           ),
           child: Row(
@@ -757,14 +761,15 @@ class _SortMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return PopupMenuButton<SortOrder>(
       key: const Key('home_sort_menu'),
       tooltip: l10n.sortLabel,
-      color: AppColors.elevatedSurface,
+      color: colors.elevatedSurface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: colors.border),
       ),
       onSelected: onSelected,
       itemBuilder: (context) => <PopupMenuEntry<SortOrder>>[
@@ -777,7 +782,7 @@ class _SortMenuButton extends StatelessWidget {
                   Icons.check_rounded,
                   size: 16,
                   color: currentSort == order
-                      ? AppColors.primary
+                      ? colors.primary
                       : Colors.transparent,
                 ),
                 const SizedBox(width: 8),
@@ -788,8 +793,8 @@ class _SortMenuButton extends StatelessWidget {
                         ? FontWeight.w600
                         : FontWeight.w500,
                     color: currentSort == order
-                        ? AppColors.primary
-                        : AppColors.textPrimary,
+                        ? colors.primary
+                        : colors.textPrimary,
                   ),
                 ),
               ],
@@ -799,25 +804,25 @@ class _SortMenuButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: AppColors.elevatedSurface,
+          color: colors.elevatedSurface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: colors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(
+            Icon(
               Icons.sort_rounded,
               size: 14,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
             ),
             const SizedBox(width: 5),
             Text(
               _sortLabel(l10n, currentSort),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
           ],
@@ -841,6 +846,7 @@ class _TagPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -850,16 +856,16 @@ class _TagPill extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? AppColors.primary : AppColors.elevatedSurface,
+            color: selected ? colors.primary : colors.elevatedSurface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? AppColors.primary : AppColors.border,
+              color: selected ? colors.primary : colors.border,
             ),
             boxShadow: selected
                 ? <BoxShadow>[
                     BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.45),
-                      blurRadius: 12,
+                      color: colors.primary.withValues(alpha: 0.35),
+                      blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
                   ]
@@ -870,7 +876,7 @@ class _TagPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+              color: selected ? colors.onPrimary : colors.textSecondary,
             ),
           ),
         ),
@@ -886,6 +892,7 @@ class _TagResetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     final tooltip = MaterialLocalizations.of(context).closeButtonTooltip;
     return Semantics(
       button: true,
@@ -894,21 +901,21 @@ class _TagResetChip extends StatelessWidget {
         message: tooltip,
         excludeFromSemantics: true,
         child: Material(
-          color: AppColors.elevatedSurface,
-          shape: const CircleBorder(
-            side: BorderSide(color: AppColors.primary),
+          color: colors.elevatedSurface,
+          shape: CircleBorder(
+            side: BorderSide(color: colors.primary),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const Key('home_tag_clear'),
             onTap: onTap,
-            child: const SizedBox(
+            child: SizedBox(
               width: 30,
               height: 30,
               child: Icon(
                 Icons.close_rounded,
                 size: 16,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ),
@@ -939,6 +946,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
@@ -949,20 +957,20 @@ class _EmptyState extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: colors.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: colors.border),
               ),
-              child: Icon(icon, size: 30, color: AppColors.textSecondary),
+              child: Icon(icon, size: 30, color: colors.textSecondary),
             ),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             if (subtitle != null) ...<Widget>[
@@ -970,10 +978,10 @@ class _EmptyState extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.45,
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                 ),
               ),
             ],
@@ -1014,16 +1022,17 @@ class _AddEntryDashedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return CustomPaint(
-      painter: const _DashedRoundedRectPainter(
-        color: AppColors.border,
+      painter: _DashedRoundedRectPainter(
+        color: colors.border,
         radius: 12,
         strokeWidth: 1.25,
         dashWidth: 6,
         dashSpace: 4,
       ),
       child: Material(
-        color: AppColors.surface.withValues(alpha: 0.5),
+        color: colors.surface.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1037,14 +1046,14 @@ class _AddEntryDashedCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.elevatedSurface,
+                    color: colors.elevatedSurface,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: colors.border),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.add_rounded,
                     size: 20,
-                    color: AppColors.primary,
+                    color: colors.primary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1053,10 +1062,10 @@ class _AddEntryDashedCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
               ],

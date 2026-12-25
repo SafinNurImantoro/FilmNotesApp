@@ -30,12 +30,13 @@ class PosterCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final posterStorage = ref.watch(posterStorageServiceProvider);
     final posterFile = posterStorage.resolveExistingFileSync(entry.posterPath);
 
     return RepaintBoundary(
       child: Material(
-        color: AppColors.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -44,7 +45,7 @@ class PosterCard extends ConsumerWidget {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: colors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,21 +67,19 @@ class PosterCard extends ConsumerWidget {
                           width: 24,
                           height: 24,
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.92),
+                            color: colors.primary.withValues(alpha: 0.94),
                             shape: BoxShape.circle,
                             boxShadow: <BoxShadow>[
                               BoxShadow(
-                                color: AppColors.background.withValues(
-                                  alpha: 0.45,
-                                ),
+                                color: Colors.black.withValues(alpha: 0.25),
                                 blurRadius: 6,
                               ),
                             ],
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.favorite_rounded,
                             size: 13,
-                            color: AppColors.textPrimary,
+                            color: colors.onPrimary,
                           ),
                         ),
                       ),
@@ -124,11 +123,11 @@ class PosterCard extends ConsumerWidget {
                         entry.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           height: 1.25,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       const Spacer(),
@@ -146,9 +145,9 @@ class PosterCard extends ConsumerWidget {
                                   child: Text(
                                     '${entry.releaseYear}',
                                     maxLines: 1,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.textSecondary,
+                                      color: colors.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -166,19 +165,19 @@ class PosterCard extends ConsumerWidget {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: <Widget>[
-                                        const Icon(
+                                        Icon(
                                           Icons.star_rounded,
                                           size: 13,
-                                          color: AppColors.ratingStar,
+                                          color: colors.ratingStar,
                                         ),
                                         const SizedBox(width: 2),
                                         Text(
                                           entry.userRating!.toStringAsFixed(1),
                                           maxLines: 1,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
-                                            color: AppColors.ratingStar,
+                                            color: colors.ratingStar,
                                           ),
                                         ),
                                       ],
@@ -224,13 +223,14 @@ class _PosterPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.elevatedSurface,
+    final colors = context.scenemaColors;
+    return ColoredBox(
+      color: colors.elevatedSurface,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 30,
-          color: AppColors.textSecondary,
+          color: colors.textSecondary,
         ),
       ),
     );
@@ -249,20 +249,21 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     final (label, color) = switch (status) {
-      WatchStatus.watched => (l10n.statusWatched, AppColors.statusWatched),
-      WatchStatus.watching => (l10n.statusWatching, AppColors.statusWatching),
+      WatchStatus.watched => (l10n.statusWatched, colors.statusWatched),
+      WatchStatus.watching => (l10n.statusWatching, colors.statusWatching),
       WatchStatus.wantToWatch => (
           l10n.statusWantToWatch,
-          AppColors.statusWantToWatch,
+          colors.statusWantToWatch,
         ),
-      WatchStatus.upcoming => (l10n.statusUpcoming, AppColors.statusUpcoming),
+      WatchStatus.upcoming => (l10n.statusUpcoming, colors.statusUpcoming),
     };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
       decoration: BoxDecoration(
-        color: AppColors.background.withValues(alpha: 0.84),
+        color: colors.background.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withValues(alpha: 0.85)),
       ),
@@ -283,11 +284,11 @@ class _StatusBadge extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w600,
                 height: 1.15,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ),
@@ -316,16 +317,17 @@ class _CardPopupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     final errorColor = Theme.of(context).colorScheme.error;
     return PopupMenuButton<_PosterMenuAction>(
       key: ValueKey<String>('poster_menu_$entryId'),
       tooltip: MaterialLocalizations.of(context).showMenuTooltip,
       padding: EdgeInsets.zero,
-      color: AppColors.elevatedSurface,
+      color: colors.elevatedSurface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: colors.border),
       ),
       onSelected: (action) {
         switch (action) {
@@ -388,16 +390,16 @@ class _CardPopupMenu extends StatelessWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: AppColors.background.withValues(alpha: 0.72),
+                color: colors.background.withValues(alpha: 0.78),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.border.withValues(alpha: 0.8),
+                  color: colors.border.withValues(alpha: 0.85),
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.more_horiz_rounded,
                 size: 16,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ),

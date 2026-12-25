@@ -17,7 +17,8 @@
   "navHome": "Home",
   "navStats": "Stats",
   "navSettings": "Settings",
-  "searchHint": "Search titles or notes...",
+  "navTags": "Tags",
+  "searchHint": "Search titles or reviews...",
   "filterAll": "All",
   "filterMovie": "Movies",
   "filterSeries": "Series",
@@ -55,7 +56,7 @@
   "detailShowLess": "Show less",
   "detailNotRated": "Not rated",
   "detailDeleteTitle": "Delete Entry?",
-  "detailDeleteBody": "This will remove \"{title}\" and its notes from your device.",
+  "detailDeleteBody": "This will remove \"{title}\" and its review from your device.",
   "@detailDeleteBody": {
     "placeholders": {
       "title": {
@@ -63,7 +64,7 @@
       }
     }
   },
-  "notesTitle": "My Notes",
+  "notesTitle": "Review",
   "notesLastEdited": "Last edited: {time}",
   "@notesLastEdited": {
     "placeholders": {
@@ -72,8 +73,8 @@
       }
     }
   },
-  "notesHint": "Write your thoughts, favorite scenes, or quotes...",
-  "notesEmpty": "No notes yet",
+  "notesHint": "Write your review, favorite scenes, or quotes...",
+  "notesEmpty": "No review yet",
   "entryNewTitle": "Add Entry",
   "entryEditTitle": "Edit Entry",
   "entrySearchTmdbHint": "Search movie or series on TMDB...",
@@ -108,7 +109,7 @@
   "statsTotalWatched": "Total Watched",
   "statsAverageRating": "Average Rating",
   "statsTotalFavorites": "Favorites",
-  "statsTotalWithNotes": "With Notes",
+  "statsTotalWithNotes": "With Reviews",
   "statsStatusDistribution": "Status Distribution",
   "statsTopGenres": "Top 5 Genres / Tags",
   "statsTopGenresAllFallback": "Based on all entries (no watched entries yet)",
@@ -180,6 +181,19 @@
   "settingsExportFailed": "Failed to export backup.",
   "settingsImportInvalid": "Invalid or incompatible backup archive.",
   "settingsManageTags": "Manage Tags",
+  "settingsAppearance": "Appearance",
+  "settingsThemeMode": "Theme Mode",
+  "settingsThemeSystem": "Follow Device",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsThemeColor": "Theme Color",
+  "settingsThemeCustomColor": "Custom",
+  "settingsThemeCustomPickerTitle": "Custom Theme Color",
+  "settingsThemeHue": "Hue",
+  "settingsThemeSaturation": "Saturation",
+  "settingsThemeLightness": "Brightness",
+  "settingsThemeReset": "Reset Default",
+  "settingsThemePreview": "Live Preview",
   "settingsLanguage": "Language",
   "settingsLanguageSystem": "Follow Device",
   "settingsLanguageId": "Bahasa Indonesia",

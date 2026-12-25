@@ -22,6 +22,7 @@ import '../../data/storage/poster_storage_service.dart';
 import '../../data/tmdb/tmdb_service.dart';
 import '../../features/home/home_providers.dart';
 import '../config/app_config.dart';
+import '../theme/scenema_theme_config.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('sharedPreferencesProvider must be overridden.');
@@ -249,6 +250,67 @@ final driveWifiOnlyPrefProvider =
         prefsKey: 'drive_wifi_only',
         defaultValue: true,
       );
+    });
+
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  ThemeModeNotifier(this._prefs) : super(_readInitial(_prefs));
+
+  static const String prefsKey = 'theme_mode';
+
+  final SharedPreferences _prefs;
+
+  static ThemeMode _readInitial(SharedPreferences prefs) {
+    return switch (prefs.getString(prefsKey)) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = mode;
+    final serialized = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await _prefs.setString(prefsKey, serialized);
+  }
+}
+
+final themeModeProvider =
+    StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
+      return ThemeModeNotifier(ref.watch(sharedPreferencesProvider));
+    });
+
+class ThemeSeedColorNotifier extends StateNotifier<Color> {
+  ThemeSeedColorNotifier(this._prefs) : super(_readInitial(_prefs));
+
+  static const String prefsKey = 'theme_seed_color';
+
+  final SharedPreferences _prefs;
+
+  static Color _readInitial(SharedPreferences prefs) {
+    final stored = prefs.getInt(prefsKey);
+    if (stored == null) {
+      return ScenemaThemeConfig.defaultSeedColor;
+    }
+    return Color(stored);
+  }
+
+  Future<void> setSeedColor(Color color) async {
+    final opaque = Color(color.toARGB32() | 0xFF000000);
+    state = opaque;
+    await _prefs.setInt(prefsKey, opaque.toARGB32());
+  }
+
+  Future<void> resetToDefault() =>
+      setSeedColor(ScenemaThemeConfig.defaultSeedColor);
+}
+
+final themeSeedColorProvider =
+    StateNotifierProvider<ThemeSeedColorNotifier, Color>((ref) {
+      return ThemeSeedColorNotifier(ref.watch(sharedPreferencesProvider));
     });
 
 final dataVersionProvider = StateProvider<int>((ref) => 0);

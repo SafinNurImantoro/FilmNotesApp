@@ -43,7 +43,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSettings => 'Settings';
 
   @override
-  String get searchHint => 'Search titles or notes...';
+  String get navTags => 'Tags';
+
+  @override
+  String get searchHint => 'Search titles or reviews...';
 
   @override
   String get filterAll => 'All';
@@ -140,11 +143,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String detailDeleteBody(String title) {
-    return 'This will remove \"$title\" and its notes from your device.';
+    return 'This will remove \"$title\" and its review from your device.';
   }
 
   @override
-  String get notesTitle => 'My Notes';
+  String get notesTitle => 'Review';
 
   @override
   String notesLastEdited(String time) {
@@ -152,10 +155,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notesHint => 'Write your thoughts, favorite scenes, or quotes...';
+  String get notesHint => 'Write your review, favorite scenes, or quotes...';
 
   @override
-  String get notesEmpty => 'No notes yet';
+  String get notesEmpty => 'No review yet';
 
   @override
   String get entryNewTitle => 'Add Entry';
@@ -267,7 +270,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsTotalFavorites => 'Favorites';
 
   @override
-  String get statsTotalWithNotes => 'With Notes';
+  String get statsTotalWithNotes => 'With Reviews';
 
   @override
   String get statsStatusDistribution => 'Status Distribution';
@@ -410,6 +413,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsManageTags => 'Manage Tags';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsThemeMode => 'Theme Mode';
+
+  @override
+  String get settingsThemeSystem => 'Follow Device';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsThemeColor => 'Theme Color';
+
+  @override
+  String get settingsThemeCustomColor => 'Custom';
+
+  @override
+  String get settingsThemeCustomPickerTitle => 'Custom Theme Color';
+
+  @override
+  String get settingsThemeHue => 'Hue';
+
+  @override
+  String get settingsThemeSaturation => 'Saturation';
+
+  @override
+  String get settingsThemeLightness => 'Brightness';
+
+  @override
+  String get settingsThemeReset => 'Reset Default';
+
+  @override
+  String get settingsThemePreview => 'Live Preview';
 
   @override
   String get settingsLanguage => 'Language';

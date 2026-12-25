@@ -292,7 +292,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.text('Belum ada review'), findsOneWidget);
         expect(find.textContaining('Terakhir diubah:'), findsNothing);
         expect(find.byType(QuillEditor), findsNothing);
         expect(find.byType(QuillSimpleToolbar), findsNothing);
@@ -323,7 +323,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.text('Belum ada review'), findsOneWidget);
 
         await tester.pumpWidget(
           _wrapWithApp(
@@ -345,7 +345,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Belum ada catatan'), findsNothing);
+        expect(find.text('Belum ada review'), findsNothing);
         final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
         expect(
           editor.controller.document.toPlainText().trimRight(),
@@ -370,7 +370,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.text('Belum ada review'), findsOneWidget);
         expect(find.byType(QuillEditor), findsNothing);
       },
     );
@@ -400,7 +400,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final titleFinder = find.text('My Notes');
+        final titleFinder = find.text('Review');
         final statusFinder = find.text('Terakhir diubah: 21/12/2026 23:46');
         final editButtonFinder = find.byKey(const Key('notes_edit_button'));
         expect(titleFinder, findsOneWidget);
@@ -759,8 +759,8 @@ void main() {
         await waitForAsync(tester);
 
         expect(find.byType(DetailScreen), findsOneWidget);
-        expect(find.text('My Notes'), findsOneWidget);
-        expect(find.text('Belum ada catatan'), findsOneWidget);
+        expect(find.text('Review'), findsOneWidget);
+        expect(find.text('Belum ada review'), findsOneWidget);
         expect(find.byType(QuillSimpleToolbar), findsNothing);
         expect(find.byKey(const Key('notes_save_button')), findsNothing);
 

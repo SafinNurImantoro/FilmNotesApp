@@ -329,8 +329,8 @@ void main() {
       expect(navBorderBox.position, DecorationPosition.foreground);
       expect(
         navBorderBox.decoration,
-        const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.border)),
+        BoxDecoration(
+          border: Border(top: BorderSide(color: ScenemaColors.light().border)),
         ),
       );
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);

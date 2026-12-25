@@ -63,9 +63,10 @@ class _MainShellState extends ConsumerState<MainShell>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: IndexedStack(
         index: _currentIndex,
         children: <Widget>[
@@ -80,9 +81,9 @@ class _MainShellState extends ConsumerState<MainShell>
       ),
       bottomNavigationBar: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: AppColors.border),
+            top: BorderSide(color: colors.border),
           ),
         ),
         child: NavigationBar(

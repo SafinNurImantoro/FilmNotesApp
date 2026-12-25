@@ -82,14 +82,16 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
 
   Future<void> _showStatusSheet(MediaEntry entry) async {
     final l10n = AppLocalizations.of(context)!;
+    final sheetColors = context.scenemaColors;
     final selected = await showModalBottomSheet<WatchStatus>(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: AppColors.border),
+      backgroundColor: sheetColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: sheetColors.border),
       ),
       builder: (sheetContext) {
+        final colors = sheetContext.scenemaColors;
         final options = <(WatchStatus, String)>[
           (WatchStatus.watched, l10n.statusWatched),
           (WatchStatus.watching, l10n.statusWatching),
@@ -110,7 +112,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: AppColors.border,
+                      color: colors.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -124,14 +126,14 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                             ? FontWeight.w600
                             : FontWeight.w500,
                         color: entry.watchStatus == status
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
+                            ? colors.primary
+                            : colors.textPrimary,
                       ),
                     ),
                     trailing: entry.watchStatus == status
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_rounded,
-                            color: AppColors.primary,
+                            color: colors.primary,
                             size: 20,
                           )
                         : null,
@@ -219,21 +221,22 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final entryAsync = ref.watch(mediaEntryDetailProvider(widget.entryId));
     final posterStorage = ref.watch(posterStorageServiceProvider);
 
     if (entryAsync.isLoading && !entryAsync.hasValue) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
+      return Scaffold(
+        backgroundColor: colors.background,
         body: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+          child: CircularProgressIndicator(color: colors.primary),
         ),
       );
     }
 
     if (entryAsync.hasError && !entryAsync.hasValue) {
       return Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         appBar: AppBar(),
         body: Center(
           child: Padding(
@@ -241,7 +244,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
             child: Text(
               '${entryAsync.error}',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: colors.textSecondary),
             ),
           ),
         ),
@@ -256,12 +259,12 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
         : entryAsync.value;
     if (entry == null) {
       return Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         appBar: AppBar(),
         body: Center(
           child: Text(
             l10n.homeEmptyTitle,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
         ),
       );
@@ -275,7 +278,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
     final errorColor = Theme.of(context).colorScheme.error;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 32),
         child: Column(
@@ -301,9 +304,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                 children: <Widget>[
                   Text(
                     _buildMetadataLine(l10n, entry),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -319,10 +322,10 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.star_rounded,
                               size: 17,
-                              color: AppColors.ratingStar,
+                              color: colors.ratingStar,
                             ),
                             const SizedBox(width: 5),
                             Flexible(
@@ -336,8 +339,8 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: entry.userRating != null
-                                      ? AppColors.ratingStar
-                                      : AppColors.textSecondary,
+                                      ? colors.ratingStar
+                                      : colors.textSecondary,
                                 ),
                               ),
                             ),
@@ -352,25 +355,23 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: colors.surface,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: colors.border),
                           ),
                           child: Text(
                             'TMDB ${entry.tmdbRating!.toStringAsFixed(1)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ),
                       _ActionPill(
                         key: const Key('detail_status_pill'),
-                        backgroundColor: AppColors.primary.withValues(
-                          alpha: 0.16,
-                        ),
-                        borderColor: AppColors.primary.withValues(alpha: 0.55),
+                        backgroundColor: colors.highlightContainer,
+                        borderColor: colors.primary.withValues(alpha: 0.45),
                         onTap: () => _showStatusSheet(entry),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -380,18 +381,18 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                                 _statusLabel(l10n, entry.watchStatus),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 4),
-                            const Icon(
+                            Icon(
                               Icons.keyboard_arrow_down_rounded,
                               size: 16,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                             ),
                           ],
                         ),
@@ -426,16 +427,16 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.elevatedSurface,
+                              color: colors.elevatedSurface,
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: colors.border),
                             ),
                             child: Text(
                               tag.name,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
+                                color: colors.textSecondary,
                               ),
                             ),
                           ),
@@ -485,6 +486,7 @@ class _HeroHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     final topPadding = MediaQuery.paddingOf(context).top;
     final showOriginalTitle =
         entry.originalTitle != null &&
@@ -522,9 +524,9 @@ class _HeroHeader extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: <Color>[
-                    AppColors.background.withValues(alpha: 0.45),
-                    AppColors.background.withValues(alpha: 0.72),
-                    AppColors.background,
+                    colors.background.withValues(alpha: 0.45),
+                    colors.background.withValues(alpha: 0.72),
+                    colors.background,
                   ],
                   stops: const <double>[0.0, 0.55, 1.0],
                 ),
@@ -556,8 +558,8 @@ class _HeroHeader extends StatelessWidget {
                             ? Icons.bookmark_rounded
                             : Icons.bookmark_border_rounded,
                         iconColor: entry.isFavorite
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
+                            ? colors.primary
+                            : colors.textPrimary,
                         tooltip: entry.isFavorite
                             ? l10n.actionUnfavorite
                             : l10n.actionFavorite,
@@ -568,11 +570,11 @@ class _HeroHeader extends StatelessWidget {
                         key: const Key('detail_more_menu'),
                         tooltip:
                             MaterialLocalizations.of(context).showMenuTooltip,
-                        color: AppColors.elevatedSurface,
+                        color: colors.elevatedSurface,
                         surfaceTintColor: Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: colors.border),
                         ),
                         onSelected: (action) {
                           switch (action) {
@@ -616,16 +618,16 @@ class _HeroHeader extends StatelessWidget {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: AppColors.background.withValues(alpha: 0.65),
+                            color: colors.background.withValues(alpha: 0.72),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppColors.border.withValues(alpha: 0.85),
+                              color: colors.border.withValues(alpha: 0.85),
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.more_vert_rounded,
                             size: 20,
-                            color: AppColors.textPrimary,
+                            color: colors.textPrimary,
                           ),
                         ),
                       ),
@@ -643,10 +645,10 @@ class _HeroHeader extends StatelessWidget {
                         height: 162,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: colors.border),
                           boxShadow: <BoxShadow>[
                             BoxShadow(
-                              color: AppColors.background.withValues(
+                              color: colors.background.withValues(
                                 alpha: 0.65,
                               ),
                               blurRadius: 16,
@@ -680,11 +682,11 @@ class _HeroHeader extends StatelessWidget {
                                 key: const Key('detail_hero_title'),
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
                                   height: 1.2,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                               if (showOriginalTitle) ...<Widget>[
@@ -693,9 +695,9 @@ class _HeroHeader extends StatelessWidget {
                                   entry.originalTitle!.trim(),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
-                                    color: AppColors.textSecondary,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -720,15 +722,16 @@ class _HeroGradientFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: <Color>[
-            AppColors.primary.withValues(alpha: 0.3),
-            AppColors.elevatedSurface,
-            AppColors.background,
+            colors.primary.withValues(alpha: 0.24),
+            colors.elevatedSurface,
+            colors.background,
           ],
         ),
       ),
@@ -741,13 +744,14 @@ class _PosterPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.elevatedSurface,
+    final colors = context.scenemaColors;
+    return ColoredBox(
+      color: colors.elevatedSurface,
       child: Center(
         child: Icon(
           Icons.movie_outlined,
           size: 36,
-          color: AppColors.textSecondary,
+          color: colors.textSecondary,
         ),
       ),
     );
@@ -760,20 +764,21 @@ class _CircleIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.iconColor = AppColors.textPrimary,
+    this.iconColor,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
-  final Color iconColor;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Material(
-      color: AppColors.background.withValues(alpha: 0.65),
+      color: colors.background.withValues(alpha: 0.72),
       shape: CircleBorder(
-        side: BorderSide(color: AppColors.border.withValues(alpha: 0.85)),
+        side: BorderSide(color: colors.border.withValues(alpha: 0.85)),
       ),
       clipBehavior: Clip.antiAlias,
       child: IconButton(
@@ -781,7 +786,7 @@ class _CircleIconButton extends StatelessWidget {
         onPressed: onPressed,
         constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         padding: EdgeInsets.zero,
-        icon: Icon(icon, size: 20, color: iconColor),
+        icon: Icon(icon, size: 20, color: iconColor ?? colors.textPrimary),
       ),
     );
   }
@@ -792,20 +797,21 @@ class _ActionPill extends StatelessWidget {
     super.key,
     required this.child,
     required this.onTap,
-    this.backgroundColor = AppColors.elevatedSurface,
-    this.borderColor = AppColors.border,
+    this.backgroundColor,
+    this.borderColor,
   });
 
   final Widget child;
   final VoidCallback onTap;
-  final Color backgroundColor;
-  final Color borderColor;
+  final Color? backgroundColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Material(
-      color: backgroundColor,
-      shape: StadiumBorder(side: BorderSide(color: borderColor)),
+      color: backgroundColor ?? colors.elevatedSurface,
+      shape: StadiumBorder(side: BorderSide(color: borderColor ?? colors.border)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -833,18 +839,18 @@ class _ExpandableSynopsis extends StatelessWidget {
   final String showLessLabel;
   final VoidCallback onToggle;
 
-  static const TextStyle _bodyStyle = TextStyle(
-    fontSize: 13.5,
-    height: 1.5,
-    color: AppColors.textPrimary,
-  );
-
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
+    final bodyStyle = TextStyle(
+      fontSize: 13.5,
+      height: 1.5,
+      color: colors.textPrimary,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: text, style: _bodyStyle),
+          text: TextSpan(text: text, style: bodyStyle),
           maxLines: 3,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -857,7 +863,7 @@ class _ExpandableSynopsis extends StatelessWidget {
           children: <Widget>[
             Text(
               text,
-              style: _bodyStyle,
+              style: bodyStyle,
               maxLines: expanded ? null : 3,
               overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
             ),
@@ -869,7 +875,7 @@ class _ExpandableSynopsis extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: colors.primary,
                 ),
                 child: Text(
                   expanded ? showLessLabel : readMoreLabel,

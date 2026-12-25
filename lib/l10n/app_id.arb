@@ -17,7 +17,8 @@
   "navHome": "Home",
   "navStats": "Stats",
   "navSettings": "Settings",
-  "searchHint": "Cari judul atau catatan...",
+  "navTags": "Tag",
+  "searchHint": "Cari judul atau review...",
   "filterAll": "Semua",
   "filterMovie": "Film",
   "filterSeries": "Series",
@@ -55,7 +56,7 @@
   "detailShowLess": "Ringkas",
   "detailNotRated": "Belum dirating",
   "detailDeleteTitle": "Hapus Tontonan?",
-  "detailDeleteBody": "Ini akan menghapus \"{title}\" beserta catatannya dari perangkat.",
+  "detailDeleteBody": "Ini akan menghapus \"{title}\" beserta review-nya dari perangkat.",
   "@detailDeleteBody": {
     "placeholders": {
       "title": {
@@ -63,7 +64,7 @@
       }
     }
   },
-  "notesTitle": "My Notes",
+  "notesTitle": "Review",
   "notesLastEdited": "Terakhir diubah: {time}",
   "@notesLastEdited": {
     "placeholders": {
@@ -72,8 +73,8 @@
       }
     }
   },
-  "notesHint": "Tulis kesan, adegan favorit, atau kutipan...",
-  "notesEmpty": "Belum ada catatan",
+  "notesHint": "Tulis review, adegan favorit, atau kutipan...",
+  "notesEmpty": "Belum ada review",
   "entryNewTitle": "Tambah Tontonan",
   "entryEditTitle": "Edit Tontonan",
   "entrySearchTmdbHint": "Cari film atau series di TMDB...",
@@ -108,7 +109,7 @@
   "statsTotalWatched": "Total Ditonton",
   "statsAverageRating": "Rata-rata Rating",
   "statsTotalFavorites": "Total Favorit",
-  "statsTotalWithNotes": "Entri Bercatatan",
+  "statsTotalWithNotes": "Dengan Review",
   "statsStatusDistribution": "Distribusi Status",
   "statsTopGenres": "Top 5 Genre / Tag",
   "statsTopGenresAllFallback": "Dihitung dari seluruh koleksi (belum ada entri selesai)",
@@ -180,6 +181,19 @@
   "settingsExportFailed": "Gagal mengekspor backup.",
   "settingsImportInvalid": "Arsip backup tidak valid atau tidak kompatibel.",
   "settingsManageTags": "Kelola Tag",
+  "settingsAppearance": "Tampilan",
+  "settingsThemeMode": "Mode Tema",
+  "settingsThemeSystem": "Ikuti Perangkat",
+  "settingsThemeLight": "Terang",
+  "settingsThemeDark": "Gelap",
+  "settingsThemeColor": "Warna Tema",
+  "settingsThemeCustomColor": "Kustom",
+  "settingsThemeCustomPickerTitle": "Pilih Warna Tema",
+  "settingsThemeHue": "Warna",
+  "settingsThemeSaturation": "Saturasi",
+  "settingsThemeLightness": "Kecerahan",
+  "settingsThemeReset": "Reset Default",
+  "settingsThemePreview": "Pratinjau",
   "settingsLanguage": "Bahasa",
   "settingsLanguageSystem": "Ikuti Perangkat",
   "settingsLanguageId": "Bahasa Indonesia",

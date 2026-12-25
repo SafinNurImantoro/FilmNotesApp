@@ -36,6 +36,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final AsyncValue<StatsSummary> statsAsync;
     if (widget.isActive) {
       statsAsync = ref.watch(statsSummaryProvider(12));
@@ -50,13 +51,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
         title: Text(
           l10n.navStats,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
         ),
       ),
@@ -65,8 +66,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         child: !widget.isActive && _cachedSummary == null
             ? const SizedBox.shrink()
             : statsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+          loading: () => Center(
+            child: CircularProgressIndicator(color: colors.primary),
           ),
           error: (error, _) => Center(
             child: Padding(
@@ -74,17 +75,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     size: 36,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     error.toString(),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 13,
                     ),
                   ),
@@ -114,14 +115,15 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  _buildSummaryGrid(l10n, summary),
+                  _buildSummaryGrid(colors, l10n, summary),
                   const SizedBox(height: 16),
-                  _buildStatusDistributionCard(l10n, summary),
+                  _buildStatusDistributionCard(colors, l10n, summary),
                   const SizedBox(height: 16),
-                  _buildTopTagsCard(l10n, summary),
+                  _buildTopTagsCard(colors, l10n, summary),
                   const SizedBox(height: 16),
                   _buildMonthlyActivityCard(
                     context,
+                    colors,
                     l10n,
                     visibleMonthlyCounts,
                   ),
@@ -134,7 +136,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     );
   }
 
-  Widget _buildSummaryGrid(AppLocalizations l10n, StatsSummary summary) {
+  Widget _buildSummaryGrid(
+    ScenemaColors colors,
+    AppLocalizations l10n,
+    StatsSummary summary,
+  ) {
     final avgLabel = summary.avgUserRating != null
         ? summary.avgUserRating!.toStringAsFixed(1)
         : '—';
@@ -148,7 +154,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               Expanded(
                 child: _MetricCard(
                   icon: Icons.movie_outlined,
-                  iconColor: AppColors.primary,
+                  iconColor: colors.primary,
                   label: l10n.statsTotalWatched,
                   value: '${summary.totalWatched}',
                   subtitle: l10n.statsMovieSeriesSplit(
@@ -161,7 +167,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               Expanded(
                 child: _MetricCard(
                   icon: Icons.star_rounded,
-                  iconColor: AppColors.ratingStar,
+                  iconColor: colors.ratingStar,
                   label: l10n.statsAverageRating,
                   value: avgLabel,
                 ),
@@ -186,7 +192,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               Expanded(
                 child: _MetricCard(
                   icon: Icons.notes_rounded,
-                  iconColor: AppColors.textSecondary,
+                  iconColor: colors.textSecondary,
                   label: l10n.statsTotalWithNotes,
                   value: '${summary.totalWithNotes}',
                 ),
@@ -199,6 +205,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 
   Widget _buildStatusDistributionCard(
+    ScenemaColors colors,
     AppLocalizations l10n,
     StatsSummary summary,
   ) {
@@ -216,24 +223,24 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   if (summary.countWatched > 0)
                     Expanded(
                       flex: summary.countWatched,
-                      child: const ColoredBox(color: AppColors.statusWatched),
+                      child: ColoredBox(color: colors.statusWatched),
                     ),
                   if (summary.countWatching > 0)
                     Expanded(
                       flex: summary.countWatching,
-                      child: const ColoredBox(color: AppColors.statusWatching),
+                      child: ColoredBox(color: colors.statusWatching),
                     ),
                   if (summary.countWantToWatch > 0)
                     Expanded(
                       flex: summary.countWantToWatch,
-                      child: const ColoredBox(
-                        color: AppColors.statusWantToWatch,
+                      child: ColoredBox(
+                        color: colors.statusWantToWatch,
                       ),
                     ),
                   if (summary.countUpcoming > 0)
                     Expanded(
                       flex: summary.countUpcoming,
-                      child: const ColoredBox(color: AppColors.statusUpcoming),
+                      child: ColoredBox(color: colors.statusUpcoming),
                     ),
                 ],
               ),
@@ -245,22 +252,22 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             runSpacing: 8,
             children: <Widget>[
               _LegendItem(
-                color: AppColors.statusWatched,
+                color: colors.statusWatched,
                 label: l10n.statusWatched,
                 count: summary.countWatched,
               ),
               _LegendItem(
-                color: AppColors.statusWatching,
+                color: colors.statusWatching,
                 label: l10n.statusWatching,
                 count: summary.countWatching,
               ),
               _LegendItem(
-                color: AppColors.statusWantToWatch,
+                color: colors.statusWantToWatch,
                 label: l10n.statusWantToWatch,
                 count: summary.countWantToWatch,
               ),
               _LegendItem(
-                color: AppColors.statusUpcoming,
+                color: colors.statusUpcoming,
                 label: l10n.statusUpcoming,
                 count: summary.countUpcoming,
               ),
@@ -271,7 +278,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     );
   }
 
-  Widget _buildTopTagsCard(AppLocalizations l10n, StatsSummary summary) {
+  Widget _buildTopTagsCard(
+    ScenemaColors colors,
+    AppLocalizations l10n,
+    StatsSummary summary,
+  ) {
     final maxCount = summary.topTags.isEmpty
         ? 1
         : summary.topTags.map((tag) => tag.count).reduce(math.max);
@@ -284,8 +295,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       child: summary.topTags.isEmpty
           ? Text(
               l10n.statsNoTagsYet,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: colors.textSecondary,
                 fontSize: 13,
               ),
             )
@@ -306,6 +317,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   Widget _buildMonthlyActivityCard(
     BuildContext context,
+    ScenemaColors colors,
     AppLocalizations l10n,
     List<MonthlyWatchCount> monthlyCounts,
   ) {
@@ -353,17 +365,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Column(
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.bar_chart_rounded,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     size: 28,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     l10n.statsNoMonthlyData,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 13,
                     ),
                   ),
@@ -384,16 +396,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: interval.toDouble(),
-                      getDrawingHorizontalLine: (_) => const FlLine(
-                        color: AppColors.border,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: colors.border,
                         strokeWidth: 1,
                       ),
                     ),
                     barTouchData: BarTouchData(
                       touchTooltipData: BarTouchTooltipData(
-                        getTooltipColor: (_) => AppColors.elevatedSurface,
+                        getTooltipColor: (_) => colors.elevatedSurface,
                         tooltipBorder:
-                            const BorderSide(color: AppColors.border),
+                            BorderSide(color: colors.border),
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           if (groupIndex < 0 ||
                               groupIndex >= monthlyCounts.length) {
@@ -402,9 +414,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           final item = monthlyCounts[groupIndex];
                           return BarTooltipItem(
                             '${item.yearMonth}\n${item.count}',
-                            const TextStyle(
+                            TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                               fontWeight: FontWeight.w600,
                               fontSize: 12,
                             ),
@@ -435,9 +447,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                               space: 6,
                               child: Text(
                                 '${value.toInt()}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: AppTheme.fontFamily,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                   fontSize: 11,
                                 ),
                               ),
@@ -465,9 +477,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                               space: 8,
                               child: Text(
                                 _formatMonthShort(ym, localeName),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: AppTheme.fontFamily,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -485,7 +497,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             BarChartRodData(
                               toY: monthlyCounts[i].count.toDouble(),
                               width: barWidth,
-                              color: AppColors.primary,
+                              color: colors.primary,
                               borderRadius: const BorderRadius.vertical(
                                 top: Radius.circular(6),
                               ),
@@ -530,6 +542,7 @@ class _EmptyStatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -537,9 +550,9 @@ class _EmptyStatsCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: colors.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: colors.border),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -548,24 +561,24 @@ class _EmptyStatsCard extends StatelessWidget {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: AppColors.elevatedSurface,
+                  color: colors.elevatedSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: colors.border),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.bar_chart_rounded,
                   size: 30,
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                 ),
               ),
               const SizedBox(height: 16),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                 ),
               ),
             ],
@@ -593,12 +606,13 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,10 +627,10 @@ class _MetricCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
               ),
@@ -625,10 +639,10 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: colors.textPrimary,
               height: 1.1,
             ),
           ),
@@ -638,10 +652,10 @@ class _MetricCard extends StatelessWidget {
               subtitle!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
           ],
@@ -666,12 +680,13 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -681,10 +696,10 @@ class _SectionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
@@ -698,9 +713,9 @@ class _SectionCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               subtitle!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
           ],
@@ -725,6 +740,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -739,9 +755,9 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           '$label ($count)',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: AppColors.textSecondary,
+            color: colors.textSecondary,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -763,6 +779,7 @@ class _TagRankRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.scenemaColors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -772,10 +789,10 @@ class _TagRankRow extends StatelessWidget {
               width: 24,
               child: Text(
                 '#$rank',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                 ),
               ),
             ),
@@ -784,20 +801,20 @@ class _TagRankRow extends StatelessWidget {
                 stat.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '${stat.count}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ],
@@ -808,8 +825,8 @@ class _TagRankRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ratio.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: AppColors.elevatedSurface,
-            color: AppColors.primary,
+            backgroundColor: colors.elevatedSurface,
+            color: colors.primary,
           ),
         ),
       ],

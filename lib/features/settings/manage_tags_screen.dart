@@ -14,16 +14,17 @@ class ManageTagsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.scenemaColors;
     final tagsAsync = ref.watch(allTagsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
         title: Text(
           l10n.settingsManageTags,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
         ),
         actions: <Widget>[
@@ -42,8 +43,8 @@ class ManageTagsScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: tagsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+          loading: () => Center(
+            child: CircularProgressIndicator(color: colors.primary),
           ),
           error: (error, _) => Center(
             child: Padding(
@@ -54,7 +55,7 @@ class ManageTagsScreen extends ConsumerWidget {
                   Text(
                     error.toString(),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: colors.textSecondary),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
@@ -73,8 +74,8 @@ class ManageTagsScreen extends ConsumerWidget {
                   child: Text(
                     l10n.manageTagsEmpty,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 14,
                     ),
                   ),
@@ -94,16 +95,16 @@ class ManageTagsScreen extends ConsumerWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: colors.border),
                   ),
                   child: Row(
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.label_outline_rounded,
                         size: 20,
-                        color: AppColors.primary,
+                        color: colors.primary,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -114,10 +115,10 @@ class ManageTagsScreen extends ConsumerWidget {
                                 tag.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ),
@@ -129,16 +130,16 @@ class ManageTagsScreen extends ConsumerWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.elevatedSurface,
+                                  color: colors.elevatedSurface,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(color: colors.border),
                                 ),
                                 child: Text(
                                   l10n.manageTagsDefaultBadge,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -149,10 +150,10 @@ class ManageTagsScreen extends ConsumerWidget {
                       IconButton(
                         key: ValueKey<String>('rename-tag-${tag.name}'),
                         tooltip: l10n.actionEdit,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.edit_outlined,
                           size: 20,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                         onPressed: () => _showTagNameDialog(
                           context,
@@ -163,10 +164,10 @@ class ManageTagsScreen extends ConsumerWidget {
                       IconButton(
                         key: ValueKey<String>('delete-tag-${tag.name}'),
                         tooltip: l10n.actionDelete,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline_rounded,
                           size: 20,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                         onPressed: () =>
                             _confirmDeleteTag(context, ref, l10n, tag),
